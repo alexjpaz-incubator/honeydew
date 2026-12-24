@@ -1,0 +1,65 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The deploy sets these. Without them the release build is unsigned.
+def keystore = System.getenv('HONEYDEW_KEYSTORE')
+
+android {
+    namespace = 'com.agentjpaz.honeydew'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.agentjpaz.honeydew'
+        minSdk = 29
+        targetSdk = 36
+        versionCode = (System.getenv('HONEYDEW_VERSION') ?: '1').toInteger()
+        versionName = "1.$versionCode"
+        buildConfigField 'String', 'BASE_URL', "\"${project.property('honeydew.url')}\""
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile = file(keystore)
+                storePassword = System.getenv('HONEYDEW_KEYSTORE_PASSWORD')
+                keyAlias = 'honeydew'
+                keyPassword = System.getenv('HONEYDEW_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (keystore) {
+                signingConfig = signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+}
+
+dependencies {
+    implementation 'androidx.work:work-runtime:2.10.5'
+    implementation 'androidx.core:core:1.16.0'
+    // Web Push for apps: the Worker's own messages, through Google's service, with no Firebase project.
+    implementation 'org.unifiedpush.android:connector:3.3.6'
+    implementation 'org.unifiedpush.android:embedded-fcm-distributor:3.1.0'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'com.google.crypto.tink:tink:1.24.0' // the version connector uses
+    testImplementation 'org.robolectric:robolectric:4.16'
+    testImplementation 'androidx.work:work-testing:2.10.5'
+}

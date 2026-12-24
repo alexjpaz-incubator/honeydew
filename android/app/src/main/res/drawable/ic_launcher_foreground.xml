@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- From the web app's melon icon, public/icons. -->
+    <group
+        android:scaleX="0.142"
+        android:scaleY="0.142"
+        android:translateX="17.65"
+        android:translateY="18.5">
+        <group
+            android:pivotX="256"
+            android:pivotY="256"
+            android:rotation="-10"
+            android:translateY="8">
+            <path
+                android:fillColor="#5A9E3A"
+                android:pathData="M52,170a18,18 0,0 1,18 -18h372a18,18 0,0 1,18 18a204,204 0,0 1,-408 0z" />
+            <path
+                android:fillColor="#B5DD86"
+                android:pathData="M78,152h356v18a178,178 0,0 1,-356 0z" />
+            <path
+                android:fillColor="#EEF9D3"
+                android:pathData="M98,152h316v18a158,158 0,0 1,-316 0z" />
+            <path
+                android:fillColor="#FFDF85"
+                android:pathData="M168,152h176a88,52 0,0 1,-176 0z" />
+            <group
+                android:pivotX="209"
+                android:pivotY="170"
+                android:rotation="28">
+            <path
+                android:fillColor="#C9851F"
+                android:pathData="M201,170a8,12 0,1 0,16 0a8,12 0,1 0,-16 0z" />
+            </group>
+            <group
+                android:pivotX="240"
+                android:pivotY="180"
+                android:rotation="9">
+            <path
+                android:fillColor="#C9851F"
+                android:pathData="M232,180a8,12 0,1 0,16 0a8,12 0,1 0,-16 0z" />
+            </group>
+            <group
+                android:pivotX="272"
+                android:pivotY="180"
+                android:rotation="-9">
+            <path
+                android:fillColor="#C9851F"
+                android:pathData="M264,180a8,12 0,1 0,16 0a8,12 0,1 0,-16 0z" />
+            </group>
+            <group
+                android:pivotX="303"
+                android:pivotY="170"
+                android:rotation="-28">
+            <path
+                android:fillColor="#C9851F"
+                android:pathData="M295,170a8,12 0,1 0,16 0a8,12 0,1 0,-16 0z" />
+            </group>
+            <path
+                android:fillColor="#FF9D8A"
+                android:pathData="M133,244a23,15 0,1 0,46 0a23,15 0,1 0,-46 0z" />
+            <path
+                android:fillColor="#FF9D8A"
+                android:pathData="M333,244a23,15 0,1 0,46 0a23,15 0,1 0,-46 0z" />
+            <path
+                android:fillColor="#24401F"
+                android:pathData="M178,228a20,20 0,1 0,40 0a20,20 0,1 0,-40 0z" />
+            <path
+                android:fillColor="#24401F"
+                android:pathData="M294,228a20,20 0,1 0,40 0a20,20 0,1 0,-40 0z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M198,220a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M314,220a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z" />
+            <path
+                android:fillColor="#24401F"
+                android:strokeWidth="10"
+                android:strokeColor="#24401F"
+                android:strokeLineJoin="round"
+                android:pathData="M220,246h72a36,42 0,0 1,-72 0z" />
+            <path
+                android:fillColor="#FF7F6E"
+                android:pathData="M236,277a20,13 0,0 1,40 0a26,14 0,0 1,-40 0z" />
+        </group>
+    </group>
+</vector>

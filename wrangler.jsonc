@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "honeydew",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // The Worker runs first for /api/* and /photos/* only; everything else is static.
+    "run_worker_first": ["/api/*", "/photos/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      // The database and bucket keep the app's first name: they hold the data from before the rename.
+      "database_name": "food-inventory",
+      // Filled in by scripts/provision.mjs on first deploy.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "PHOTOS", "bucket_name": "food-inventory-photos" }
+  ],
+  // Workers AI: suggests a name from the photo.
+  "ai": { "binding": "AI" },
+  // Whose signature on a sign-in to accept (src/access.js).
+  "vars": { "ACCESS_TEAM": "crimson-queen-a3c6.cloudflareaccess.com" },
+  "observability": { "enabled": true }
+}

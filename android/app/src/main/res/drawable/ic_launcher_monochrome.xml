@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- From the web app's melon icon, public/icons. -->
+    <group
+        android:scaleX="0.142"
+        android:scaleY="0.142"
+        android:translateX="17.65"
+        android:translateY="18.5">
+        <group
+            android:pivotX="256"
+            android:pivotY="256"
+            android:rotation="-10"
+            android:translateY="8">
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M52,170a18,18 0,0 1,18 -18h372a18,18 0,0 1,18 18a204,204 0,0 1,-408 0zM178,228a20,20 0,1 0,40 0a20,20 0,1 0,-40 0zM294,228a20,20 0,1 0,40 0a20,20 0,1 0,-40 0zM220,246h72a36,42 0,0 1,-72 0z" />
+        </group>
+    </group>
+</vector>

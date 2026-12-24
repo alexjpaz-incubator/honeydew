@@ -1,0 +1,306 @@
+package com.agentjpaz.honeydew;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import androidx.work.ListenableWorker.Result;
+import androidx.work.testing.WorkManagerTestInitHelper;
+import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35)
+public final class RefreshTest {
+    private static final LocalDateTime MORNING = LocalDateTime.of(2026, 12, 23, 9, 10);
+    private static final String FOOD = """
+            {"id":1,"name":"Eggs","photo":null,"needed_at":"2026-12-22T10:00:00Z","places":["Home","Lake house"]},
+            {"id":3,"name":"Milk","photo":"3-a.jpg","needed_at":"2026-12-22T10:00:00Z","places":[]}""";
+    private static final String TASKS = """
+            {"id":1,"name":"Fix the gate","places":[],"created_at":"2026-12-22T10:00:00Z"}""";
+
+    private static final class FakeApi extends Api {
+        final Map<String, String> answers = new HashMap<>();
+        boolean signedOut;
+
+        FakeApi(String food, String tasks) {
+            super("https://test.invalid");
+            answers.put("/api/outstanding", "{\"count\":0,\"food\":[" + food + "],\"tasks\":[" + tasks + "]}");
+        }
+
+        final List<String> sent = new ArrayList<>();
+
+        @Override
+        String send(String method, String path, String json) throws IOException, SignedOut {
+            if (signedOut) throw new SignedOut();
+            if (!method.equals("GET")) {
+                sent.add(method + " " + path + " " + json);
+                return "{}";
+            }
+            String answer = answers.get(path);
+            if (answer == null) throw new IOException("no answer");
+            return answer;
+        }
+    }
+
+    private Context context;
+    private NotificationManager manager;
+
+    @Before
+    public void setUp() {
+        context = RuntimeEnvironment.getApplication();
+        manager = context.getSystemService(NotificationManager.class);
+        shadowOf(manager).setNotificationsEnabled(true);
+        WorkManagerTestInitHelper.initializeTestWorkManager(context);
+    }
+
+    private Notification shown(int id) {
+        return shadowOf(manager).getNotification(id);
+    }
+
+    private static String title(Notification notification) {
+        return notification.extras.getString(Notification.EXTRA_TITLE);
+    }
+
+    private List<String> widget(int rows) {
+        View view = HoneydewWidget.views(context, rows).apply(context, new FrameLayout(context));
+        List<String> texts = new ArrayList<>();
+        texts.add(((TextView) view.findViewById(R.id.title)).getText().toString());
+        ViewGroup list = view.findViewById(R.id.rows);
+        for (int i = 0; i < list.getChildCount(); i++) texts.add(((TextView) list.getChildAt(i)).getText().toString());
+        return texts;
+    }
+
+    @Test
+    public void showsTasksThenFood() {
+        assertEquals(Result.success(), RefreshWorker.refresh(context, new FakeApi(FOOD, TASKS), MORNING));
+        assertEquals(List.of("3 things to do", "Fix the gate", "Get Eggs (Home, Lake house)", "Get Milk"), widget(3));
+        assertEquals(List.of("3 things to do", "Fix the gate", "and 2 more"), widget(2));
+        assertEquals(List.of("3 things to do", "Fix the gate"), widget(1));
+        assertEquals(List.of("3 things to do"), widget(0));
+        assertEquals("3 things to do", title(shown(Notifications.REMINDER)));
+    }
+
+    @Test
+    public void remindsOncePerDayAfterTheChosenTime() {
+        FakeApi api = new FakeApi(FOOD, TASKS);
+        RefreshWorker.refresh(context, api, MORNING.withHour(8));
+        assertNull(shown(Notifications.REMINDER));
+        RefreshWorker.refresh(context, api, MORNING);
+        assertEquals("3 things to do", title(shown(Notifications.REMINDER)));
+
+        // Dismissed: not again today, but again tomorrow.
+        manager.cancel(Notifications.REMINDER);
+        RefreshWorker.refresh(context, api, MORNING.plusHours(5));
+        assertNull(shown(Notifications.REMINDER));
+        RefreshWorker.refresh(context, api, MORNING.plusDays(1));
+        assertEquals("3 things to do", title(shown(Notifications.REMINDER)));
+    }
+
+    @Test
+    public void aShownReminderFollowsTheList() {
+        RefreshWorker.refresh(context, new FakeApi(FOOD, TASKS), MORNING);
+        RefreshWorker.refresh(context, new FakeApi(FOOD, ""), MORNING.plusHours(1));
+        assertEquals("2 things to do", title(shown(Notifications.REMINDER)));
+        RefreshWorker.refresh(context, new FakeApi("", ""), MORNING.plusHours(2));
+        assertNull(shown(Notifications.REMINDER));
+        assertEquals(List.of("Nothing left to do"), widget(3));
+    }
+
+    @Test
+    public void theReminderWaitsForPermission() {
+        shadowOf(manager).setNotificationsEnabled(false);
+        RefreshWorker.refresh(context, new FakeApi(FOOD, TASKS), MORNING);
+        assertEquals("", new Store(context).remindedOn());
+    }
+
+    @Test
+    public void aNewTimeCanStillRemindToday() {
+        FakeApi api = new FakeApi(FOOD, TASKS);
+        RefreshWorker.refresh(context, api, MORNING);
+        manager.cancel(Notifications.REMINDER);
+        new Store(context).setReminderMinute(17 * 60);
+        RefreshWorker.refresh(context, api, MORNING.withHour(16));
+        assertNull(shown(Notifications.REMINDER));
+        RefreshWorker.refresh(context, api, MORNING.withHour(17));
+        assertEquals("3 things to do", title(shown(Notifications.REMINDER)));
+    }
+
+    @Test
+    public void asksToSignInOnceWhenTheSignInRunsOut() {
+        FakeApi api = new FakeApi(FOOD, TASKS);
+        RefreshWorker.refresh(context, api, MORNING);
+        api.signedOut = true;
+        RefreshWorker.refresh(context, api, MORNING.plusHours(1));
+        assertEquals(List.of("Tap to sign in"), widget(3));
+        assertNull(shown(Notifications.REMINDER));
+        assertEquals("Sign in to Honeydew", title(shown(Notifications.SIGN_IN)));
+
+        manager.cancel(Notifications.SIGN_IN);
+        RefreshWorker.refresh(context, api, MORNING.plusHours(2));
+        assertNull(shown(Notifications.SIGN_IN));
+
+        api.signedOut = false;
+        RefreshWorker.refresh(context, api, MORNING.plusHours(3));
+        assertEquals("3 things to do", widget(3).get(0));
+    }
+
+    @Test
+    public void doesNotNagBeforeTheFirstSignIn() {
+        FakeApi api = new FakeApi(FOOD, TASKS);
+        api.signedOut = true;
+        RefreshWorker.refresh(context, api, MORNING);
+        assertNull(shown(Notifications.SIGN_IN));
+    }
+
+    @Test
+    public void keepsTheLastListWhenTheAnswerIsBad() {
+        FakeApi api = new FakeApi(FOOD, TASKS);
+        RefreshWorker.refresh(context, api, MORNING);
+        api.answers.put("/api/outstanding", "<html>");
+        assertEquals(Result.retry(), RefreshWorker.refresh(context, api, MORNING));
+        api.answers.clear();
+        assertEquals(Result.retry(), RefreshWorker.refresh(context, api, MORNING));
+        assertEquals("3 things to do", widget(3).get(0));
+    }
+
+    @Test
+    public void offersEachUpdateOnce() {
+        FakeApi api = new FakeApi(FOOD, TASKS);
+        api.answers.put("/android/version.json", "{\"version\":" + BuildConfig.VERSION_CODE + "}");
+        RefreshWorker.refresh(context, api, MORNING);
+        assertNull(shown(Notifications.UPDATE));
+        api.answers.put("/android/version.json", "{\"version\":" + (BuildConfig.VERSION_CODE + 1) + "}");
+        RefreshWorker.refresh(context, api, MORNING);
+        assertEquals("Honeydew update", title(shown(Notifications.UPDATE)));
+        manager.cancel(Notifications.UPDATE);
+        RefreshWorker.refresh(context, api, MORNING);
+        assertNull(shown(Notifications.UPDATE));
+    }
+
+    @Test
+    public void onlyTheAppsOwnAddressIsTheApp() {
+        assertTrue(MainActivity.isApp(android.net.Uri.parse(BuildConfig.BASE_URL + "/#list")));
+        assertFalse(MainActivity.isApp(android.net.Uri.parse(BuildConfig.BASE_URL + ".evil.example/")));
+        assertFalse(MainActivity.isApp(android.net.Uri.parse("https://team.cloudflareaccess.com/")));
+    }
+
+    private static final String KEY = "B" + "a".repeat(86);
+
+    private final List<String> asked = new ArrayList<>();
+
+    private FakeApi pushApi() {
+        FakeApi api = new FakeApi(FOOD, TASKS);
+        api.answers.put("/api/people", "{\"me\":1,\"pushKey\":\"" + KEY + "\"}");
+        return api;
+    }
+
+    private void sync(FakeApi api, String day) {
+        Push.sync(context, api, day, (c, key) -> asked.add(key));
+    }
+
+    @Test
+    public void givesTheServerItsSubscriptionOnceADay() throws Exception {
+        FakeApi api = pushApi();
+        sync(api, "2026-12-23");
+        assertEquals(List.of(), api.sent); // no address yet
+        assertEquals(List.of(KEY), asked);
+        Push.saveSubscription(context, "https://push.example/1", "public", "secret");
+        sync(api, "2026-12-23");
+        assertEquals(1, api.sent.size());
+        assertTrue(api.sent.get(0).startsWith("PUT /api/push "));
+        JSONObject given = new JSONObject(api.sent.get(0).substring("PUT /api/push ".length()));
+        assertEquals("https://push.example/1", given.getString("endpoint"));
+        assertEquals("public", given.getJSONObject("keys").getString("p256dh"));
+        assertEquals("secret", given.getJSONObject("keys").getString("auth"));
+
+        sync(api, "2026-12-23");
+        assertEquals(1, api.sent.size()); // once a day
+        sync(api, "2026-12-24");
+        assertEquals(2, api.sent.size());
+        new Store(context).setPushStale(); // someone signed in
+        sync(api, "2026-12-24");
+        assertEquals(3, api.sent.size());
+        Push.saveSubscription(context, "https://push.example/2", "public", "secret");
+        sync(api, "2026-12-24");
+        assertEquals(4, api.sent.size());
+    }
+
+    @Test
+    public void takesTheSubscriptionBackWhenNotificationsAreTurnedOff() {
+        FakeApi api = pushApi();
+        shadowOf(manager).setNotificationsEnabled(false);
+        new Store(context).setSubscriptionKey(KEY);
+        Push.saveSubscription(context, "https://push.example/1", "public", "secret");
+        sync(api, "2026-12-23");
+        assertEquals(List.of(), api.sent);
+        shadowOf(manager).setNotificationsEnabled(true);
+        sync(api, "2026-12-23");
+        shadowOf(manager).setNotificationsEnabled(false);
+        new Store(context).setPushStale();
+        sync(api, "2026-12-23");
+        sync(api, "2026-12-23");
+        assertEquals(2, api.sent.size());
+        assertTrue(api.sent.get(1).startsWith("DELETE /api/push "));
+    }
+
+    @Test
+    public void aNewServerKeyDropsTheOldSubscription() {
+        FakeApi api = pushApi();
+        new Store(context).setSubscriptionKey("old");
+        Push.saveSubscription(context, "https://push.example/1", "public", "secret");
+        sync(api, "2026-12-23");
+        assertEquals(List.of(), api.sent);
+        assertNull(new Store(context).subscription());
+    }
+
+    @Test
+    public void showsWhatTheOthersSend() {
+        Push.show(context, "{\"title\":\"Sam nudged you\",\"body\":\"Fix the gate\",\"url\":\"/?space=1#tasks\",\"tag\":\"task-3\"}");
+        Push.show(context, "{\"title\":\"Sam added to the list\",\"body\":\"Milk\",\"url\":\"/?space=1#list\",\"tag\":\"added\"}");
+        Push.show(context, "not json");
+        assertEquals(2, shadowOf(manager).size());
+        Notification nudge = shadowOf(manager).getNotification("task-3", 4);
+        assertEquals("Sam nudged you", title(nudge));
+        assertEquals("nudges", nudge.getChannelId());
+        assertEquals("added", shadowOf(manager).getNotification("added", 4).getChannelId());
+        Intent tap = shadowOf(nudge.contentIntent).getSavedIntent();
+        assertEquals(BuildConfig.BASE_URL + "/?space=1#tasks", MainActivity.pageOf(tap));
+    }
+
+    @Test
+    public void opensOnlyItsOwnPages() {
+        assertNull(MainActivity.pageOf(new Intent()));
+        assertNull(MainActivity.pageOf(new Intent().setData(Uri.parse("https://evil.example/"))));
+        assertNull(MainActivity.pageOf(new Intent().setData(Uri.parse("javascript:alert(1)"))));
+    }
+
+    @Test
+    public void rowsFollowTheWidgetsHeight() {
+        assertEquals(3, HoneydewWidget.rowsIn(0));
+        assertEquals(0, HoneydewWidget.rowsIn(60));
+        assertEquals(2, HoneydewWidget.rowsIn(110));
+    }
+}

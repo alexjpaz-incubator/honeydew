@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Honeydew</title>
+  <meta name="description" content="Things to get and tasks to do, for each place.">
+  <meta name="theme-color" content="#3b6a2f">
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <!-- Flat icons in the colors of the melon. ico() in util.js draws them inside the lists. -->
+  <svg width="0" height="0" hidden>
+    <symbol id="i-items" viewBox="0 0 24 24">
+      <circle cx="8.6" cy="8" r="3.6" fill="#ff7f6e"/><circle cx="15" cy="7.6" r="4" fill="#7fb95c"/><path d="M8.6 4.8c0-1.4.7-2.3 1.9-2.6" fill="none" stroke="#3f7a28" stroke-width="1.4" stroke-linecap="round"/>
+      <path fill="#eda83f" d="M3.4 11h17.2l-1.5 8.9a2.2 2.2 0 0 1-2.2 1.8H7.1a2.2 2.2 0 0 1-2.2-1.8z"/><path d="M8.6 14.5v4M12 14.5v4M15.4 14.5v4" stroke="#b8741a" stroke-width="1.6" stroke-linecap="round"/>
+      <rect x="2" y="9.5" width="20" height="3" rx="1.5" fill="#c9851f"/>
+    </symbol>
+    <symbol id="i-list" viewBox="0 0 24 24">
+      <rect x="4" y="3.5" width="16" height="18.5" rx="2.6" fill="#5a9e3a"/><rect x="6" y="5.5" width="12" height="14.5" rx="1.2" fill="#f3fadf"/><rect x="8.3" y="2" width="7.4" height="4.6" rx="1.5" fill="#ffcf5a"/>
+      <path d="m7.7 10.4 1 1 1.7-1.9M7.7 15.2l1 1 1.7-1.9" fill="none" stroke="#ff7f6e" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.3 10.6h3.7M12.3 15.4h3.7" stroke="#5a9e3a" stroke-width="1.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-tasks" viewBox="0 0 24 24">
+      <g transform="rotate(45 12 12)"><rect x="10.3" y="7" width="3.4" height="16" rx="1.7" fill="#eda83f"/><path d="M12 7h1.7v14.3a1.7 1.7 0 0 1-1.7 1.7z" fill="#c9851f"/><path fill="#8fa3ad" d="M7 2.5h9.5c2 0 3.5 1.3 4 3.7-1.3-.7-2.4-.8-3.5-.3v1.6a1 1 0 0 1-1 1H7a1.5 1.5 0 0 1-1.5-1.5V4A1.5 1.5 0 0 1 7 2.5z"/><path fill="#6f848f" d="M5.5 4A1.5 1.5 0 0 1 7 2.5h1.5v6H7A1.5 1.5 0 0 1 5.5 7z"/></g>
+    </symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24">
+      <path fill="#ff7f6e" d="M12 1.8a7.7 7.7 0 0 0-7.7 7.7c0 5.5 7.7 12.7 7.7 12.7s7.7-7.2 7.7-12.7A7.7 7.7 0 0 0 12 1.8z"/><path fill="#e5604f" d="M12 1.8v20.4s7.7-7.2 7.7-12.7A7.7 7.7 0 0 0 12 1.8z"/><circle cx="12" cy="9.5" r="3.2" fill="#fff6dc"/>
+    </symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24">
+      <path fill="#f5b83d" d="M2.5 4.5a2 2 0 0 1 2-2h7.2a2.2 2.2 0 0 1 1.6.7l7.5 7.5a2.2 2.2 0 0 1 0 3.1l-7 7a2.2 2.2 0 0 1-3.1 0l-7.5-7.5a2.2 2.2 0 0 1-.7-1.6z"/><path fill="#d9942a" d="m4 14.1 13.3-6.9 3.5 3.5a2.2 2.2 0 0 1 0 3.1l-7 7a2.2 2.2 0 0 1-3.1 0z"/><circle cx="7.3" cy="7.3" r="1.9" fill="#fff6dc"/>
+    </symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24">
+      <path fill="#b8741a" d="M9.3 19h5.4a2.7 2.7 0 0 1-5.4 0z"/><path fill="#e09a22" d="M12 2a1.6 1.6 0 0 0-1.6 1.6v.6A6.9 6.9 0 0 0 5.1 11v4.2l-1.9 2.6A1 1 0 0 0 4 19.4h16a1 1 0 0 0 .8-1.6l-1.9-2.6V11a6.9 6.9 0 0 0-5.3-6.8v-.6A1.6 1.6 0 0 0 12 2z"/><path d="M8.2 11.2a3.9 3.9 0 0 1 2.3-3.5" fill="none" stroke="#ffe2a0" stroke-width="1.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-people" viewBox="0 0 24 24">
+      <circle cx="16.5" cy="8" r="3.6" fill="#ff7f6e"/><path fill="#ff7f6e" d="M12.5 20.5V18c0-3 1.6-5.2 4.5-5.2s5.5 2.2 5.5 5.2v1a1.5 1.5 0 0 1-1.5 1.5z"/><circle cx="8.5" cy="7" r="4.2" fill="#5a9e3a"/><path fill="#5a9e3a" d="M1.5 19c0-3.8 2.8-6.5 7-6.5s7 2.7 7 6.5v.5a1.5 1.5 0 0 1-1.5 1.5H3a1.5 1.5 0 0 1-1.5-1.5z"/>
+    </symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24">
+      <path d="M4.5 11.5V10a4 4 0 0 1 4-4H16" fill="none" stroke="#5a9e3a" stroke-width="3" stroke-linecap="round"/><path fill="#5a9e3a" d="M15 1.5 21 6l-6 4.5z"/>
+      <path d="M19.5 12.5V14a4 4 0 0 1-4 4H8" fill="none" stroke="#ff7f6e" stroke-width="3" stroke-linecap="round"/><path fill="#ff7f6e" d="M9 13.5 3 18l6 4.5z"/>
+    </symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24">
+      <path fill="#5a9e3a" d="M9 3.5 7.3 6H4.2A2.2 2.2 0 0 0 2 8.2v10.1a2.2 2.2 0 0 0 2.2 2.2h15.6a2.2 2.2 0 0 0 2.2-2.2V8.2A2.2 2.2 0 0 0 19.8 6h-3.1L15 3.5z"/><circle cx="12" cy="13" r="5" fill="#f3fadf"/><circle cx="12" cy="13" r="3.2" fill="#24401f"/><circle cx="13.1" cy="11.9" r="1" fill="#fff"/><circle cx="19" cy="9" r="1" fill="#ffcf5a"/>
+    </symbol>
+    <symbol id="i-find" viewBox="0 0 24 24">
+      <path d="m15.500 15.500 5.200 5.200" stroke="#c9851f" stroke-width="3.6" stroke-linecap="round"/><circle cx="10" cy="10" r="7.7" fill="#5a9e3a"/><circle cx="10" cy="10" r="5.3" fill="#f3fadf"/><path d="M6.900 9.400a3.300 3.300 0 0 1 2.500-2.500" fill="none" stroke="#7fb95c" stroke-width="1.500" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-picture" viewBox="0 0 24 24">
+      <rect x="2" y="4" width="20" height="16" rx="2.4" fill="#ffdf85"/><circle cx="8" cy="9" r="2.2" fill="#ff7f6e"/><path fill="#7fb95c" d="m2 17 5-4.5 4 3.5 5-6 6 6.5v1.1A2.4 2.4 0 0 1 19.6 20H4.4A2.4 2.4 0 0 1 2 17.6z"/>
+    </symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24">
+      <path d="M6 5H3.500v2.500A4 4 0 0 0 7.500 11.500M18 5h2.500v2.500a4 4 0 0 1-4 4" fill="none" stroke="#d9942a" stroke-width="1.800"/><path fill="#f5b83d" d="M6 2.500h12V9a6 6 0 0 1-12 0z"/><path fill="#d9942a" d="M12 2.500h6V9a6 6 0 0 1-6 6z"/><path fill="#c9851f" d="M10.800 14.500h2.400V18h-2.400z"/><rect x="7" y="17.800" width="10" height="3.700" rx="1.200" fill="#5a9e3a"/>
+    </symbol>
+  </svg>
+  <header>
+    <h1><img src="/icons/melon.svg" alt="" width="32" height="25">Honeydew</h1>
+    <nav aria-label="Views">
+      <a href="#all" data-view="all"><svg class="ico" aria-hidden="true"><use href="#i-items"/></svg>Items</a>
+      <a href="#list" data-view="list"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Lists <span class="count" id="food-count" hidden></span></a>
+      <a href="#tasks" data-view="tasks"><svg class="ico" aria-hidden="true"><use href="#i-tasks"/></svg>Tasks <span class="count" id="task-count" hidden></span></a>
+    </nav>
+    <button type="button" id="people-open" aria-label="People and notifications"><svg class="ico" aria-hidden="true"><use href="#i-people"/></svg></button>
+  </header>
+  <div id="offline" class="banner" hidden>You're offline. You can look, but changes won't save.</div>
+  <main>
+    <div id="ask-notify" class="ask" hidden>
+      <span></span>
+      <button type="button" class="btn primary">Turn on</button>
+      <button type="button" class="btn">Not now</button>
+    </div>
+    <div id="find" class="row">
+      <input id="search" type="search" placeholder="Search names and tags" aria-label="Search names and tags" autocomplete="off">
+      <button type="button" class="btn" id="select">Select</button>
+    </div>
+    <button type="button" id="game-open" hidden></button>
+    <div id="filters" class="chips scroll" role="group" aria-label="Filter by place" hidden></div>
+    <div id="tags" class="chips scroll" role="group" aria-label="Filter by tag" hidden></div>
+    <div id="items"><p class="empty">Loading…</p></div>
+    <button type="button" class="btn" id="new-list" hidden>New list</button>
+    <a id="get-app" class="btn" href="/android/honeydew.apk" download hidden>Get the Android app</a>
+  </main>
+  <button type="button" id="add">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
+    <span></span>
+  </button>
+
+  <button type="button" id="add-many"><svg class="ico" aria-hidden="true"><use href="#i-picture"/></svg>Several photos</button>
+
+  <div id="bar" role="toolbar" aria-label="Selected items" hidden>
+    <div class="row"><strong id="bar-count" role="status"></strong><button type="button" class="btn" id="bar-close">Cancel</button></div>
+    <div class="row">
+      <button type="button" class="btn primary" id="bar-more">Get more</button>
+      <button type="button" class="btn" id="bar-got">Got it</button>
+      <button type="button" class="btn" id="bar-tag">Tags</button>
+      <button type="button" class="btn danger" id="bar-delete">Delete</button>
+    </div>
+  </div>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form" method="dialog">
+      <h2 id="editor-title"></h2>
+      <img id="preview" alt="" hidden>
+      <p id="credit" class="hint" hidden></p>
+      <div class="row">
+        <label class="btn"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Take photo<input type="file" id="from-camera" accept="image/*" capture="environment" class="sr"></label>
+        <label class="btn"><svg class="ico" aria-hidden="true"><use href="#i-picture"/></svg>Choose photo<input type="file" id="from-library" accept="image/*" class="sr"></label>
+        <button type="button" class="btn" id="find-photo"><svg class="ico" aria-hidden="true"><use href="#i-find"/></svg>Find a photo</button>
+      </div>
+      <label for="name">Name</label>
+      <input id="name" maxlength="100" required autocomplete="off" enterkeyhint="done">
+      <h3><svg class="ico" aria-hidden="true"><use href="#i-tag"/></svg>Tags (optional)</h3>
+      <div id="editor-tags"></div>
+      <p id="editor-status" role="status"></p>
+      <div class="row">
+        <button type="submit" class="btn primary" id="save">Save</button>
+        <button type="button" class="btn" id="cancel">Cancel</button>
+        <button type="button" class="btn danger" id="delete">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="batch" aria-labelledby="batch-title">
+    <div id="batch-camera" hidden>
+      <video id="batch-video" playsinline muted></video>
+      <div class="row">
+        <button type="button" class="btn" data-choose>Choose</button>
+        <button type="button" id="batch-shutter" aria-label="Take a photo"></button>
+        <button type="button" class="btn primary" id="batch-done" aria-live="polite">Done</button>
+      </div>
+    </div>
+    <div id="batch-review">
+      <div class="list-head"><h2 id="batch-title">Match photos to items</h2><button type="button" id="batch-cancel">Cancel</button></div>
+      <p id="batch-empty" class="empty"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Take a photo of each thing, or of several together. Then pick what to do with all of them.</p>
+      <ul id="batch-rows" class="rows" hidden></ul>
+      <div class="row">
+        <button type="button" class="btn" id="batch-more"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Take photos</button>
+        <button type="button" class="btn" data-choose><svg class="ico" aria-hidden="true"><use href="#i-picture"/></svg>Choose photos</button>
+      </div>
+      <div id="batch-bar" role="toolbar" aria-label="Items picked" hidden>
+        <strong id="batch-count" role="status"></strong>
+        <p id="batch-error" role="alert"></p>
+        <div class="row">
+          <button type="button" class="btn primary" data-do="more">Get more</button>
+          <button type="button" class="btn" data-do="got">Got it</button>
+          <button type="button" class="btn" data-do="tag">Tags</button>
+          <button type="button" class="btn" data-do="add">Just add</button>
+        </div>
+      </div>
+    </div>
+    <input type="file" id="batch-files" accept="image/*" multiple hidden>
+    <input type="file" id="batch-shot" accept="image/*" capture="environment" hidden>
+  </dialog>
+
+  <dialog id="batch-fix" aria-labelledby="batch-fix-title">
+    <form id="batch-fix-form" method="dialog">
+      <h2 id="batch-fix-title" tabindex="-1">What is this?</h2>
+      <img id="batch-fix-photo" alt="">
+      <label for="batch-fix-name">Name</label>
+      <input id="batch-fix-name" maxlength="100" required autocomplete="off" enterkeyhint="done">
+      <div class="row end">
+        <button type="submit" class="btn primary">Use this name</button>
+        <button type="button" class="btn" id="batch-fix-cancel">Cancel</button>
+      </div>
+      <h3 id="batch-fix-which">Or pick one of your items</h3>
+      <ul id="batch-fix-items" class="rows"></ul>
+    </form>
+  </dialog>
+
+  <dialog id="finder" aria-labelledby="finder-title">
+    <h2 id="finder-title">Find a photo</h2>
+    <form id="finder-form" method="dialog" class="new">
+      <input id="finder-query" type="search" maxlength="100" required aria-label="What to look for" placeholder="Strawberries" autocomplete="off" enterkeyhint="search">
+      <button type="submit" class="btn primary">Search</button>
+    </form>
+    <p id="finder-status" class="hint" role="status"></p>
+    <div id="finder-results"></div>
+    <form id="pexels-form" method="dialog" hidden>
+      <h3>Add photos from Pexels</h3>
+      <p class="hint">Good for everyday things like strawberries. <a href="https://www.pexels.com/api/new/" target="_blank" rel="noopener">Get a free key from Pexels</a>, then paste it here. You only do this once.</p>
+      <div class="new"><input id="pexels-key" required aria-label="Pexels key" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" class="btn">Add</button></div>
+      <p id="pexels-status" role="status"></p>
+    </form>
+    <div class="row end"><button type="button" class="btn" id="finder-close">Cancel</button></div>
+  </dialog>
+
+  <dialog id="task-editor" aria-labelledby="task-title">
+    <form id="task-form" method="dialog">
+      <h2 id="task-title"></h2>
+      <label for="task-name">What needs doing</label>
+      <input id="task-name" maxlength="100" required autocomplete="off" enterkeyhint="done">
+      <h3 id="task-where" class="where-part"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>Where (optional)</h3>
+      <div id="task-places" class="chips where-part" role="group" aria-labelledby="task-where"></div>
+      <h3 id="task-again"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg>Repeats</h3>
+      <div id="task-repeat" class="chips" role="group" aria-labelledby="task-again"></div>
+      <p class="hint">It comes back this long after someone does it.</p>
+      <h3 id="task-worth-title" class="game-part"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg>Worth</h3>
+      <div id="task-worth" class="chips game-part" role="group" aria-labelledby="task-worth-title"></div>
+      <p id="task-status" role="status"></p>
+      <div class="row">
+        <button type="submit" class="btn primary" id="task-save">Save</button>
+        <button type="button" class="btn" id="task-cancel">Cancel</button>
+        <button type="button" class="btn danger" id="task-delete">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="people" aria-labelledby="people-title">
+    <h2 id="people-title">People</h2>
+    <p id="people-error" role="status"></p>
+    <div id="spaces" class="chips" role="group" aria-label="Which Honeydew to show" hidden></div>
+    <ul id="people-list"></ul>
+    <button type="button" class="btn" id="nudge-all" hidden>Nudge about everything left</button>
+    <form id="invite-form" method="dialog" hidden>
+      <label for="invite-label">Invite someone: who is it for? (optional)</label>
+      <input id="invite-label" maxlength="40" autocomplete="off" enterkeyhint="send">
+      <label class="check-row"><input type="checkbox" id="invite-own"> <span>Don't share this one. They get an empty Honeydew of their own.</span></label>
+      <button type="submit" class="btn primary">Create invite link</button>
+    </form>
+    <h3><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg>Game mode</h3>
+    <label class="check-row"><input type="checkbox" id="game-on"> <span>Earn points for finished tasks, and unlock rewards you set for each other. It turns on for everyone here.</span></label>
+    <h3><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg>Notifications on this phone</h3>
+    <p id="notify-status" role="status"></p>
+    <button type="button" class="btn primary" id="notify-toggle" hidden></button>
+    <form id="me-form" method="dialog">
+      <label for="me-name">Your name, as the others see it</label>
+      <div class="row"><input id="me-name" maxlength="40" required autocomplete="given-name"><button type="submit" class="btn">Save name</button></div>
+    </form>
+    <form id="space-form" method="dialog" hidden>
+      <label for="space-name">Name of this Honeydew</label>
+      <input id="space-name" maxlength="40" required autocomplete="off">
+      <label for="space-places">Places, with commas between them (optional)</label>
+      <input id="space-places" maxlength="800" autocomplete="off" placeholder="Home, Cabin">
+      <button type="submit" class="btn">Save</button>
+    </form>
+    <div class="row end">
+      <button type="button" class="btn" id="own-start" hidden>Start my own Honeydew</button>
+      <button type="button" class="btn" id="people-close">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="rewards" aria-labelledby="rewards-title">
+    <h2 id="rewards-title"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg> Scores and rewards</h2>
+    <ul id="scores" class="plain"></ul>
+    <p id="reward-error" role="status"></p>
+    <div id="reward-list"></div>
+    <form id="reward-form" method="dialog" hidden>
+      <h3 id="reward-title"></h3>
+      <div id="reward-for" class="chips" role="group" aria-labelledby="reward-title" hidden></div>
+      <label for="reward-name">Reward</label>
+      <input id="reward-name" maxlength="100" required autocomplete="off" placeholder="Breakfast in bed">
+      <label for="reward-cost">Points it costs</label>
+      <input id="reward-cost" type="number" inputmode="numeric" min="1" max="10000" step="1" required placeholder="50">
+      <button type="submit" class="btn primary">Set reward</button>
+    </form>
+    <div class="row end"><button type="button" class="btn" id="rewards-close">Close</button></div>
+  </dialog>
+
+  <dialog id="join" aria-labelledby="join-title">
+    <h2 id="join-title"></h2>
+    <p id="join-what"></p>
+    <p><span id="join-who"></span> <a href="/cdn-cgi/access/logout">Use another address</a></p>
+    <p id="join-error" role="status"></p>
+    <div class="row">
+      <button type="button" class="btn primary" id="join-now" autofocus>Join</button>
+      <button type="button" class="btn" id="join-later">Not now</button>
+    </div>
+  </dialog>
+
+  <dialog id="more" aria-labelledby="more-title">
+    <form method="dialog">
+      <h2 id="more-title"></h2>
+      <h3 id="more-list"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>List</h3>
+      <div id="more-lists" class="chips" role="group" aria-labelledby="more-list"></div>
+      <h3 id="more-where" class="where-part"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>Where</h3>
+      <div id="more-places" class="chips where-part" role="group" aria-labelledby="more-where"></div>
+      <div class="row end">
+        <button value="" class="btn primary">Done</button>
+        <button value="edit" class="btn" id="more-edit">Edit item</button>
+        <button value="off" class="btn danger">Take off list</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="list-editor" aria-labelledby="list-title">
+    <form id="list-form" method="dialog">
+      <h2 id="list-title"></h2>
+      <label for="list-name">Name</label>
+      <input id="list-name" maxlength="40" required placeholder="Today" autocomplete="off" enterkeyhint="done">
+      <h3 id="list-where" class="where-part"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>Where (optional)</h3>
+      <div id="list-places" class="chips where-part" role="group" aria-labelledby="list-where"></div>
+      <p class="hint">Items you put on this list get this place.</p>
+      <h3><svg class="ico" aria-hidden="true"><use href="#i-tag"/></svg>Tags (optional)</h3>
+      <div id="list-tags"></div>
+      <p id="list-status" role="status"></p>
+      <div class="row">
+        <button type="submit" class="btn primary" id="list-save">Save</button>
+        <button type="button" class="btn" id="list-cancel">Cancel</button>
+        <button type="button" class="btn danger" id="list-delete">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="tagger" aria-labelledby="tagger-title">
+    <form method="dialog">
+      <h2 id="tagger-title"></h2>
+      <div id="tagger-tags"></div>
+      <div class="row end">
+        <button value="ok" class="btn primary">Save</button>
+        <button value="" class="btn">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rename" aria-labelledby="rename-title">
+    <form method="dialog">
+      <h2 id="rename-title">Edit tag</h2>
+      <label for="rename-name">Name</label>
+      <input id="rename-name" maxlength="40" required autocomplete="off" enterkeyhint="done">
+      <p class="hint">Removing a tag keeps the items and lists that have it.</p>
+      <div class="row">
+        <button value="ok" class="btn primary">Save</button>
+        <button value="" class="btn" formnovalidate>Cancel</button>
+        <button value="remove" class="btn danger" formnovalidate>Remove</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"><span></span><button type="button" hidden>Undo</button></div>
+</body>
+</html>

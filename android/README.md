@@ -1,0 +1,51 @@
+# Honeydew for Android
+
+For Android 10 and later: the Honeydew web app full screen, with what a web page can't do:
+
+- **Widget**: how many things are left, and as many of them as fit. Open tasks come first, then things to get.
+- **Daily reminder**: a notification at about 9 AM if anything is left. It stays up to date while it shows
+  and goes away when the list is empty. To change the time, hold the app icon and pick **Reminder time**.
+- **Nudges, and things others add**: native notifications, at once. Tapping one opens the page it is about.
+  Turn each kind off in Android's settings, or with **Notification settings** on the People screen.
+
+The widget and the reminder refresh about every 30 minutes, and right after you leave the app. Android may delay this to save battery.
+
+## Signing in
+
+There is no password or key in the app. You sign in to Cloudflare Access once inside it, and the widget
+and reminder read `/api/outstanding` with that sign-in. It lasts 30 days (`session_duration` in
+the Access app). When it runs out, the widget and one notification ask you to sign in again.
+
+## Messages from the others
+
+To the web app, a phone is one more browser: `Push.java` makes a Web Push subscription with the Worker's own key
+and saves it with `PUT /api/push`, so `src/push.js` needs nothing special. Google's service (FCM) carries the
+messages, encrypted, and there is no Firebase project, key or file to keep. Two UnifiedPush libraries do the
+registering and decrypting. It needs Google Play services. The app takes its subscription back when these
+notifications are turned off.
+
+`HoneydewAndroid/<version>` in the user agent tells the page that it runs in this app.
+
+## Photos
+
+A single photo comes from the phone's camera app. **Several photos** uses the camera inside the page, so Android asks
+once to allow the camera. The page gets the camera only for the app's own address, and never the microphone.
+
+## Installing and updating
+
+A merge to `main` builds the app (`.github/workflows/app.yml`) and serves it from the web app, behind the same
+sign-in: `/android/honeydew.apk`. Open that on the phone. The app says when there is a newer version.
+
+Android only accepts updates signed with the same key. The first deploy makes the key and keeps it in the
+private R2 bucket as `honeydew-android-signing-key.json`. **If it is lost, the app must be
+uninstalled and installed again.**
+
+## Building
+
+Needs a JDK (17 or later) and the Android SDK.
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+The web app's address is `honeydew.url` in `gradle.properties`.

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Honeydew</string>
+    <string name="reminder_time">Reminder time</string>
+    <string name="widget_description">Things to get and tasks to do</string>
+    <string name="channel_reminder">Daily reminder</string>
+    <string name="channel_nudges">Nudges and rewards</string>
+    <string name="channel_added">Things others added</string>
+    <string name="channel_app">Sign-in and updates</string>
+    <string name="nothing_left">Nothing left to do</string>
+    <string name="loading">Loading…</string>
+    <string name="sign_in">Tap to sign in</string>
+    <string name="sign_in_title">Sign in to Honeydew</string>
+    <string name="sign_in_text">Your widget and reminders have stopped until you sign in again.</string>
+    <string name="update_title">Honeydew update</string>
+    <string name="update_text">Tap to download the new version, then open it to install.</string>
+    <string name="offline">Can\'t open Honeydew. Check your connection.</string>
+    <string name="try_again">Try again</string>
+    <string name="camera_off">Allow the camera for Honeydew in your phone\'s settings</string>
+    <string name="no_camera">No camera app found</string>
+    <string name="reminder_saved">Reminder set for about %1$s</string>
+    <string name="to_get">Get %1$s</string>
+    <string name="at_place">%1$s (%2$s)</string>
+    <plurals name="outstanding">
+        <item quantity="one">%d thing to do</item>
+        <item quantity="other">%d things to do</item>
+    </plurals>
+    <plurals name="more">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">and %d more</item>
+    </plurals>
+</resources>
