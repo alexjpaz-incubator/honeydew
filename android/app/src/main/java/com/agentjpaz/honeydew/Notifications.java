@@ -6,15 +6,13 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
 import android.service.notification.StatusBarNotification;
 import java.time.LocalDateTime;
 
-/** The daily reminder, and the notices about signing in and updates. */
+/** The daily reminder, and the notice about signing in. */
 final class Notifications {
     static final int REMINDER = 1;
     static final int SIGN_IN = 2;
-    static final int UPDATE = 3;
     private static final String CHANNEL_REMINDER = "reminder";
     private static final String CHANNEL_APP = "app";
     private static final String CHANNEL_NUDGES = "nudges";
@@ -126,13 +124,6 @@ final class Notifications {
 
     void signedIn() {
         manager.cancel(SIGN_IN);
-    }
-
-    /** Opens the browser, which is already signed in and allowed to install from the first time. */
-    void update() {
-        Intent download = new Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.BASE_URL + "/android/honeydew.apk"));
-        manager.notify(UPDATE, notice(R.string.update_title, R.string.update_text,
-                PendingIntent.getActivity(context, 0, download, PendingIntent.FLAG_IMMUTABLE)));
     }
 
     private Notification notice(int title, int text, PendingIntent open) {

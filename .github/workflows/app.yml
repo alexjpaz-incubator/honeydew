@@ -14,3 +14,10 @@ jobs:
   app:
     uses: alexjpaz-incubator/.github/.github/workflows/app.yml@main
     secrets: inherit
+
+  # The phones that have the app update from here.
+  publish:
+    needs: app
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions: { contents: write }
+    uses: alexjpaz-incubator/.github/.github/workflows/android-publish.yml@main

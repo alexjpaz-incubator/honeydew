@@ -187,20 +187,6 @@ public final class RefreshTest {
     }
 
     @Test
-    public void offersEachUpdateOnce() {
-        FakeApi api = new FakeApi(FOOD, TASKS);
-        api.answers.put("/android/version.json", "{\"version\":" + BuildConfig.VERSION_CODE + "}");
-        RefreshWorker.refresh(context, api, MORNING);
-        assertNull(shown(Notifications.UPDATE));
-        api.answers.put("/android/version.json", "{\"version\":" + (BuildConfig.VERSION_CODE + 1) + "}");
-        RefreshWorker.refresh(context, api, MORNING);
-        assertEquals("Honeydew update", title(shown(Notifications.UPDATE)));
-        manager.cancel(Notifications.UPDATE);
-        RefreshWorker.refresh(context, api, MORNING);
-        assertNull(shown(Notifications.UPDATE));
-    }
-
-    @Test
     public void onlyTheAppsOwnAddressIsTheApp() {
         assertTrue(MainActivity.isApp(android.net.Uri.parse(BuildConfig.BASE_URL + "/#list")));
         assertFalse(MainActivity.isApp(android.net.Uri.parse(BuildConfig.BASE_URL + ".evil.example/")));
