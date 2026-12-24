@@ -15,7 +15,6 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONException;
-import org.json.JSONObject;
 
 /** Reads what is left to do, then updates the widget and the reminder. */
 public final class RefreshWorker extends Worker {
@@ -71,20 +70,6 @@ public final class RefreshWorker extends Worker {
             return Result.retry();
         }
         HoneydewWidget.updateAll(context);
-        offerUpdate(api, store, notifications);
         return Result.success();
-    }
-
-    /** The deploy puts the newest version's number beside the APK. A failure here can wait. */
-    private static void offerUpdate(Api api, Store store, Notifications notifications) {
-        try {
-            int version = new JSONObject(api.get("/android/version.json")).getInt("version");
-            if (version > BuildConfig.VERSION_CODE && version > store.updateOffered()) {
-                notifications.update();
-                store.setUpdateOffered(version);
-            }
-        } catch (Api.SignedOut | IOException | JSONException e) {
-            // Tried again at the next refresh.
-        }
     }
 }

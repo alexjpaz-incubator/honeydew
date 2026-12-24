@@ -34,7 +34,11 @@ once to allow the camera. The page gets the camera only for the app's own addres
 ## Installing and updating
 
 A merge to `main` builds the app (`.github/workflows/app.yml`) and serves it from the web app, behind the same
-sign-in: `/android/honeydew.apk`. Open that on the phone. The app says when there is a newer version.
+sign-in: `/android/honeydew.apk`. Open that on the phone for the first install.
+
+After that it updates itself from this repo's [releases](https://github.com/alexjpaz-incubator/honeydew/releases). Allow it once,
+when it asks. From Android 12 updates install by themselves while the app isn't open. On Android 10 and 11 a notification asks for a tap.
+The code is `updater/`, shared by our Android apps.
 
 Android only accepts updates signed with the same key. The first deploy makes the key and keeps it in the
 private R2 bucket as `honeydew-android-signing-key.json`. **If it is lost, the app must be

@@ -10,7 +10,6 @@ final class Store {
     private static final String SIGNED_OUT = "signed_out";
     private static final String REMINDER_MINUTE = "reminder_minute";
     private static final String REMINDED_ON = "reminded_on";
-    private static final String UPDATE_OFFERED = "update_offered";
     private static final String SUBSCRIPTION = "subscription";
     private static final String SUBSCRIPTION_KEY = "subscription_key";
     private static final String PUSH_SAVED_ON = "push_saved_on";
@@ -94,13 +93,5 @@ final class Store {
     /** The server may have it for someone else by now. It is given again, or taken back, at the next refresh. */
     void setPushStale() {
         if (!pushSavedOn().isEmpty()) setPushSavedOn("before");
-    }
-
-    int updateOffered() {
-        return prefs.getInt(UPDATE_OFFERED, 0);
-    }
-
-    void setUpdateOffered(int version) {
-        prefs.edit().putInt(UPDATE_OFFERED, version).apply();
     }
 }
