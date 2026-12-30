@@ -1,4 +1,5 @@
 // The people who share a space: nudges, notifications on this phone, and the People screen.
+import { APP_FILE, appState } from './updates.js';
 import { api, esc, ico, showSpace, toast } from './util.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,6 +36,7 @@ export async function nudge(about) {
 const IPHONE = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const INSTALLED = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const IN_APP = /HoneydewAndroid\//.test(navigator.userAgent); // the Android app, from the version with its own notifications
+const APP = appState(navigator.userAgent); // the Android app's own part of the People screen
 const SUPPORTED = !IN_APP && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 function notifyState() {
@@ -106,6 +108,10 @@ function draw() {
   $('notify-status').textContent = text;
   $('notify-toggle').hidden = !button;
   $('notify-toggle').textContent = button ?? '';
+  $('app-part').hidden = !APP;
+  $('app-status').textContent = APP?.text ?? '';
+  $('app-update').hidden = !APP?.button;
+  $('app-update').textContent = APP?.button ?? '';
 
   const ask = $('ask-notify');
   ask.hidden = !others().length || !!subscription || !!localStorage.notifyLater
@@ -160,6 +166,8 @@ $('people-open').addEventListener('click', () => {
 $('people-close').addEventListener('click', () => $('people').close());
 $('nudge-all').addEventListener('click', () => { $('people').close(); nudge({}); });
 $('notify-toggle').addEventListener('click', (e) => toggle(e.currentTarget));
+// The app answers "honeydew:update" itself: it looks for a newer version and installs it. An older one opens the file.
+$('app-update').addEventListener('click', () => { location.href = APP.old ? APP_FILE : 'honeydew:update'; });
 
 const [turnOnNow, notNow] = $('ask-notify').querySelectorAll('button');
 turnOnNow.addEventListener('click', () => (SUPPORTED ? toggle(turnOnNow) : $('people-open').click()));

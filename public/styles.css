@@ -36,6 +36,7 @@ nav a { display: flex; align-items: center; gap: 8px; min-height: 52px; padding:
 nav a[aria-current] { background: var(--soft); color: var(--accent); }
 .count { min-width: 22px; padding: 1px 6px; border-radius: 11px; background: var(--accent); color: var(--on-accent); font-size: .85rem; text-align: center; }
 .banner { padding: 8px 16px; background: #7a4b00; color: #fff; text-align: center; }
+.banner a { color: inherit; font-weight: 600; }
 
 main { touch-action: pan-y; min-height: 75dvh; max-width: 960px; margin: 0 auto; padding: 16px 16px calc(110px + env(safe-area-inset-bottom)); }
 input:not([type=file]) { width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 1rem; }

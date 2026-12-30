@@ -40,6 +40,11 @@ After that it updates itself from this repo's [releases](https://github.com/alex
 when it asks. From Android 12 updates install by themselves while the app isn't open. On Android 10 and 11 a notification asks for a tap.
 The code is `updater/`, shared by our Android apps.
 
+It looks every 6 hours or so, and about 10 minutes after the app was used, never while it is open. **Update now**
+on the People screen looks at once and installs over the open app. The page asks with a link to `honeydew:update`, and shows the
+version from the user agent. An app older than 102 can't update itself: the page says so on every screen and links to the
+newest release, to install once by hand (`public/updates.js`).
+
 Android only accepts updates signed with the same key. The first deploy makes the key and keeps it in the
 private R2 bucket as `honeydew-android-signing-key.json`. **If it is lost, the app must be
 uninstalled and installed again.**
