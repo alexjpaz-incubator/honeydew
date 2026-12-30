@@ -16,6 +16,11 @@
     <string name="try_again">Try again</string>
     <string name="camera_off">Allow the camera for Honeydew in your phone\'s settings</string>
     <string name="no_camera">No camera app found</string>
+    <string name="update_looking">Looking for a newer version…</string>
+    <string name="update_newest">You have the newest version</string>
+    <string name="update_installing">Installing the new version. Honeydew closes for a moment.</string>
+    <string name="update_failed">Couldn\'t get the update. Check your connection and try again.</string>
+    <string name="update_off">This build can\'t update itself</string>
     <string name="reminder_saved">Reminder set for about %1$s</string>
     <string name="to_get">Get %1$s</string>
     <string name="at_place">%1$s (%2$s)</string>

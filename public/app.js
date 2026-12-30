@@ -5,6 +5,7 @@ import { findPhoto } from './finder.js';
 import { drawGame, loadGame, openRewards, playing, startGame, takeGame, worthChips, worthPart } from './game.js';
 import { openInvite } from './join.js';
 import { nudge, nudgeButton, openSpace, startPeople } from './people.js';
+import { APP_FILE, appState, stayFresh } from './updates.js';
 import { api, downscale, esc, ico, showSpace, toast } from './util.js';
 
 const $ = (id) => document.getElementById(id);
@@ -844,3 +845,13 @@ openInvite().then(openSpace).then(() => {
   startPeople(draw, reload);
 });
 navigator.serviceWorker?.register('/sw.js').catch(() => {});
+
+// An Android app from before it could update itself: say so on every screen.
+if (appState(navigator.userAgent)?.old) {
+  $('old-app').querySelector('a').href = APP_FILE;
+  $('old-app').hidden = false;
+}
+addEventListener('load', () => stayFresh(() => selected || document.querySelector('dialog[open]')
+  || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)));
+
+// newer

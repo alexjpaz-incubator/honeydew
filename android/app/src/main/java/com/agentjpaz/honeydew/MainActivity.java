@@ -30,6 +30,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
+import com.agentjpaz.updater.UpdateNow;
 import java.io.File;
 import java.util.Arrays;
 import java.util.UUID;
@@ -174,6 +175,21 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** "Update now" on the People screen. The app also updates by itself, while it isn't used. */
+    private void updateNow() {
+        Toast.makeText(this, R.string.update_looking, Toast.LENGTH_SHORT).show();
+        UpdateNow.check(this, state -> Toast.makeText(this, updateMessage(state), Toast.LENGTH_LONG).show());
+    }
+
+    static int updateMessage(int state) {
+        switch (state) {
+            case UpdateNow.NEWEST: return R.string.update_newest;
+            case UpdateNow.INSTALLING: return R.string.update_installing;
+            case UpdateNow.OFF: return R.string.update_off;
+            default: return R.string.update_failed;
+        }
+    }
+
     private boolean mayUseCamera() {
         return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
     }
@@ -197,6 +213,10 @@ public final class MainActivity extends Activity {
             if ("honeydew:notifications".equals(url.toString())) {
                 startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                return true;
+            }
+            if ("honeydew:update".equals(url.toString())) {
+                updateNow();
                 return true;
             }
             String from = view.getUrl();

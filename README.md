@@ -17,6 +17,7 @@ Things to get and tasks to do, each with an optional place.
 - **Game mode**: off until someone turns it on, on the People screen, for everyone in that space. A finished task then earns whoever ticked it 5, 10 or 20 points (**Worth**, on the task), at most once a day for each task, and undoing it takes them back. The bar on the Tasks tab shows the scores and opens the rewards: you set one for someone else, with a cost, they unlock it with their points, and you are told. **Done** clears one that happened. Taking back an unlocked reward returns the points. Turning the mode off keeps points and rewards.
 - **Getting around**: tap a tab or swipe sideways.
 - **Installable PWA**: the lists and photos you have seen stay readable offline. Changes need a connection.
+- **Stays up to date**: when the app comes back to the front it looks whether a newer page is out, and loads it unless you are in the middle of something (`public/updates.js`). The Android app updates itself too (`android/README.md`).
 
 The owner changes the places on the People screen. Items and tasks with a place that is removed stay, without it.
 
