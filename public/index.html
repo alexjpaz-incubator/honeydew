@@ -27,6 +27,10 @@
     <symbol id="i-camera" viewBox="0 0 24 24"><path fill="currentColor" d="M12 8.800a3.200 3.200 0 1 0 0 6.400 3.200 3.200 0 0 0 0-6.400zM9 2L7.170 4H4c-1.100 0-2 .9-2 2v12c0 1.100.9 2 2 2h16c1.100 0 2-.9 2-2V6c0-1.100-.9-2-2-2h-3.170L15 2H9zm3 15c-2.760 0-5-2.240-5-5s2.240-5 5-5 5 2.240 5 5-2.240 5-5 5z"/></symbol>
     <symbol id="i-find" viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
     <symbol id="i-picture" viewBox="0 0 24 24"><path fill="currentColor" d="M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.030 2.710L16 11l4 5H8l3-4zM2 6v14c0 1.100.9 2 2 2h14v-2H4V6H2z"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M10 6L8.59 7.41 13.17 12l-4.580 4.590L10 18l6-6z"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path fill="currentColor" d="M19 5h-2V3H7v2H5c-1.100 0-2 .9-2 2v1c0 2.550 1.920 4.630 4.390 4.940.63 1.500 1.980 2.630 3.610 2.960V19H7v2h10v-2h-4v-3.100c1.630-.33 2.980-1.460 3.610-2.960C19.080 12.630 21 10.550 21 8V7c0-1.100-.9-2-2-2zM5 8V7h2v3.820C5.840 10.400 5 9.300 5 8zm14 0c0 1.300-.84 2.400-2 2.820V7h2v1z"/></symbol>
   </svg>
   <header>
@@ -36,7 +40,7 @@
       <a href="#list" data-view="list"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Lists <span class="count" id="food-count" hidden></span></a>
       <a href="#tasks" data-view="tasks"><svg class="ico" aria-hidden="true"><use href="#i-tasks"/></svg>Tasks <span class="count" id="task-count" hidden></span></a>
     </nav>
-    <button type="button" id="people-open" aria-label="People and notifications"><svg class="ico" aria-hidden="true"><use href="#i-people"/></svg></button>
+    <button type="button" id="people-open" aria-label="Settings: people, notifications and the rest"><svg class="ico" aria-hidden="true"><use href="#i-people"/></svg></button>
   </header>
   <div id="offline" class="banner" hidden>You're offline. You can look, but changes won't save.</div>
   <div id="old-app" class="banner" hidden>This app can't update itself yet. <a href="/android/honeydew.apk">Install the new one</a> once, and it will.</div>
@@ -57,6 +61,63 @@
     <button type="button" class="btn" id="new-list" hidden>New list</button>
     <a id="get-app" class="btn" href="/android/honeydew.apk" download hidden>Get the Android app</a>
   </main>
+  <!-- Settings: a short menu, and a page for each thing on it. people.js shows the one the address names,
+       "#settings" or "#settings/people". -->
+  <div id="settings" hidden>
+    <a class="back" id="settings-back" href="#settings" hidden><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Settings</a>
+    <h2 id="people-title" tabindex="-1">Settings</h2>
+    <p id="people-error" role="status"></p>
+
+    <section data-page="">
+      <div id="spaces" class="chips" role="group" aria-label="Which Honeydew to show" hidden></div>
+      <div id="settings-menu" class="rows" role="navigation" aria-label="Settings"></div>
+    </section>
+
+    <section data-page="people" data-title="People" hidden>
+      <ul id="people-list"></ul>
+      <button type="button" class="btn" id="nudge-all" hidden>Nudge about everything left</button>
+      <form id="invite-form" hidden>
+        <label for="invite-label">Invite someone: who is it for? (optional)</label>
+        <input id="invite-label" maxlength="40" autocomplete="off" enterkeyhint="send">
+        <label class="check-row"><input type="checkbox" id="invite-own"> <span>Don't share this one. They get an empty Honeydew of their own.</span></label>
+        <button type="submit" class="btn primary">Create invite link</button>
+      </form>
+    </section>
+
+    <section data-page="you" data-title="Your name" hidden>
+      <form id="me-form">
+        <label for="me-name">Your name, as the others see it</label>
+        <div class="row"><input id="me-name" maxlength="40" required autocomplete="given-name"><button type="submit" class="btn primary">Save</button></div>
+      </form>
+    </section>
+
+    <section data-page="space" data-title="This Honeydew" hidden>
+      <form id="space-form" hidden>
+        <label for="space-name">Name of this Honeydew</label>
+        <input id="space-name" maxlength="40" required autocomplete="off">
+        <label for="space-places">Places, with commas between them (optional)</label>
+        <input id="space-places" maxlength="800" autocomplete="off" placeholder="Home, Cabin">
+        <button type="submit" class="btn primary">Save</button>
+      </form>
+      <p id="space-theirs" class="hint" hidden>Only its owner can change the name and the places.</p>
+      <button type="button" class="btn" id="own-start" hidden>Start my own Honeydew</button>
+    </section>
+
+    <section data-page="game" data-title="Game mode" hidden>
+      <label class="check-row"><input type="checkbox" id="game-on"> <span>Earn points for finished tasks, and unlock rewards you set for each other. It turns on for everyone here.</span></label>
+    </section>
+
+    <section data-page="notifications" data-title="Notifications" hidden>
+      <p id="notify-status" role="status"></p>
+      <button type="button" class="btn primary" id="notify-toggle" hidden></button>
+    </section>
+
+    <section data-page="app" data-title="The Android app" id="app-part" hidden>
+      <p id="app-status"></p>
+      <button type="button" class="btn primary" id="app-update" hidden></button>
+    </section>
+  </div>
+
   <!-- Icons only: a camera for an item, which starts with a photo, and a plus for a task. app.js names them. -->
   <button type="button" id="add">
     <svg id="add-photo" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
@@ -181,45 +242,6 @@
         <button type="button" class="btn danger" id="task-delete">Delete</button>
       </div>
     </form>
-  </dialog>
-
-  <dialog id="people" aria-labelledby="people-title">
-    <h2 id="people-title">People</h2>
-    <p id="people-error" role="status"></p>
-    <div id="spaces" class="chips" role="group" aria-label="Which Honeydew to show" hidden></div>
-    <ul id="people-list"></ul>
-    <button type="button" class="btn" id="nudge-all" hidden>Nudge about everything left</button>
-    <form id="invite-form" method="dialog" hidden>
-      <label for="invite-label">Invite someone: who is it for? (optional)</label>
-      <input id="invite-label" maxlength="40" autocomplete="off" enterkeyhint="send">
-      <label class="check-row"><input type="checkbox" id="invite-own"> <span>Don't share this one. They get an empty Honeydew of their own.</span></label>
-      <button type="submit" class="btn primary">Create invite link</button>
-    </form>
-    <h3><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg>Game mode</h3>
-    <label class="check-row"><input type="checkbox" id="game-on"> <span>Earn points for finished tasks, and unlock rewards you set for each other. It turns on for everyone here.</span></label>
-    <h3><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg>Notifications on this phone</h3>
-    <p id="notify-status" role="status"></p>
-    <button type="button" class="btn primary" id="notify-toggle" hidden></button>
-    <div id="app-part" hidden>
-      <h3><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg>The Android app</h3>
-      <p id="app-status"></p>
-      <button type="button" class="btn" id="app-update" hidden></button>
-    </div>
-    <form id="me-form" method="dialog">
-      <label for="me-name">Your name, as the others see it</label>
-      <div class="row"><input id="me-name" maxlength="40" required autocomplete="given-name"><button type="submit" class="btn">Save name</button></div>
-    </form>
-    <form id="space-form" method="dialog" hidden>
-      <label for="space-name">Name of this Honeydew</label>
-      <input id="space-name" maxlength="40" required autocomplete="off">
-      <label for="space-places">Places, with commas between them (optional)</label>
-      <input id="space-places" maxlength="800" autocomplete="off" placeholder="Home, Cabin">
-      <button type="submit" class="btn">Save</button>
-    </form>
-    <div class="row end">
-      <button type="button" class="btn" id="own-start" hidden>Start my own Honeydew</button>
-      <button type="button" class="btn" id="people-close">Close</button>
-    </div>
   </dialog>
 
   <dialog id="rewards" aria-labelledby="rewards-title">
