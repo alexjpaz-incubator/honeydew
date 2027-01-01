@@ -57,7 +57,7 @@
     </symbol>
   </svg>
   <header>
-    <h1><img src="/icons/melon.svg" alt="" width="32" height="25">Honeydew</h1>
+    <h1><img src="/icons/melon.svg" alt="" width="32" height="25"><span>Honeydew</span></h1>
     <nav aria-label="Views">
       <a href="#all" data-view="all"><svg class="ico" aria-hidden="true"><use href="#i-items"/></svg>Items</a>
       <a href="#list" data-view="list"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Lists <span class="count" id="food-count" hidden></span></a>
@@ -84,12 +84,13 @@
     <button type="button" class="btn" id="new-list" hidden>New list</button>
     <a id="get-app" class="btn" href="/android/honeydew.apk" download hidden>Get the Android app</a>
   </main>
+  <!-- Icons only: a camera for an item, which starts with a photo, and a plus for a task. app.js names them. -->
   <button type="button" id="add">
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
-    <span></span>
+    <svg id="add-photo" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
+    <svg id="add-plus" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" hidden><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
   </button>
 
-  <button type="button" id="add-many"><svg class="ico" aria-hidden="true"><use href="#i-picture"/></svg>Several photos</button>
+  <button type="button" id="add-many" aria-label="Several photos" title="Several photos"><svg class="ico" aria-hidden="true"><use href="#i-picture"/></svg></button>
 
   <div id="bar" role="toolbar" aria-label="Selected items" hidden>
     <div class="row"><strong id="bar-count" role="status"></strong><button type="button" class="btn" id="bar-close">Cancel</button></div>
