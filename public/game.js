@@ -58,7 +58,7 @@ function drawRewards() {
   $('reward-list').innerHTML = others().length ? section('Unlocked', rewards.filter((r) => r.unlocked_at))
     + section('For you', rewards.filter((r) => !r.unlocked_at && r.for_id === game.me), `Nothing yet. Ask ${names} to set a reward for you.`)
     + section(others().length === 1 ? `For ${esc(names)}` : 'For the others', rewards.filter((r) => !r.unlocked_at && r.for_id !== game.me))
-    : '<p class="hint">Rewards start once someone shares this Honeydew. You can invite them on the People screen.</p>';
+    : '<p class="hint">Rewards start once someone shares this Honeydew. You can invite them in Settings, under People.</p>';
   if (!others().some((p) => p.id === recipient)) recipient = others()[0]?.id ?? 0;
   $('reward-form').hidden = !others().length;
   $('reward-title').textContent = others().length === 1 ? `Set a reward for ${nameOf(recipient)}` : 'Set a reward for';

@@ -1,4 +1,4 @@
-// The people who share a space: nudges, notifications on this phone, and the People screen.
+// The people who share a space: nudges, notifications on this phone, and the Settings pages.
 import { APP_FILE, appState } from './updates.js';
 import { api, esc, ico, showSpace, toast } from './util.js';
 
@@ -36,7 +36,7 @@ export async function nudge(about) {
 const IPHONE = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const INSTALLED = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const IN_APP = /HoneydewAndroid\//.test(navigator.userAgent); // the Android app, from the version with its own notifications
-const APP = appState(navigator.userAgent); // the Android app's own part of the People screen
+const APP = appState(navigator.userAgent); // the Android app's own Settings page
 const SUPPORTED = !IN_APP && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 function notifyState() {
@@ -80,7 +80,46 @@ async function toggle(button) {
   draw();
 }
 
-// ---------- the People screen ----------
+// ---------- the Settings pages ----------
+
+// "#settings" is the menu and "#settings/people" one of its pages. Anything else is the lists (app.js).
+const page = () => /^#settings(?:\/(\w+))?$/.exec(location.hash)?.[1] ?? '';
+export const inSettings = () => location.hash.startsWith('#settings');
+
+// One line each: what it is, and how it stands now.
+function menu() {
+  const notified = subscription ? 'On' : IN_APP ? 'Shown by the app'
+    : !SUPPORTED ? 'Not on this device yet' : Notification.permission === 'denied' ? 'Blocked' : 'Off';
+  const rows = [
+    ['people', 'people', 'People', [names(people.map((p) => p.name)), invites.length && `${invites.length} invited`].filter(Boolean).join('. ')],
+    ['you', 'person', 'Your name', people.find((p) => p.id === me)?.name],
+    ['space', 'home', 'This Honeydew', [space?.name, space?.places.length ? names(space.places) : 'No places'].filter(Boolean).join('. ')],
+    ['game', 'trophy', 'Game mode', $('game-on').checked ? 'On' : 'Off'],
+    ['notifications', 'bell', 'Notifications', notified],
+    APP && ['app', 'repeat', 'The Android app', APP.old ? 'Needs one install by hand' : APP.text.split('. ')[0]],
+  ];
+  $('settings-menu').innerHTML = rows.filter(Boolean).map(([to, icon, title, now]) => `<a href="#settings/${to}">${ico(icon)}
+    <span class="text"><span class="name">${title}</span><span class="where">${esc(now ?? '')}</span></span>${ico('next')}</a>`).join('');
+}
+
+// Shows the page the address names. moved: the address just changed, so start at its top.
+function showPage(moved) {
+  const on = inSettings();
+  document.body.classList.toggle('in-settings', on);
+  $('settings').hidden = !on;
+  $('people-open').toggleAttribute('aria-current', on);
+  if (!on) return;
+  const sections = [...$('settings').querySelectorAll('section')];
+  const shown = sections.find((s) => s.dataset.page === page() && (s.id !== 'app-part' || APP)) ?? sections[0];
+  for (const s of sections) s.hidden = s !== shown;
+  $('settings-back').hidden = shown === sections[0];
+  $('people-title').textContent = shown.dataset.title ?? space?.name ?? 'Settings';
+  if (moved) {
+    fill();
+    $('people-error').textContent = '';
+    scrollTo(0, 0);
+  }
+}
 
 const actionFor = (p) => {
   if (p.owner || (p.id !== me && !space.mine)) return '';
@@ -89,7 +128,6 @@ const actionFor = (p) => {
 };
 
 function draw() {
-  $('people-title').textContent = space?.name ?? 'People';
   $('spaces').hidden = spaces.length < 2;
   $('spaces').innerHTML = spaces.map((s) => `<button type="button" class="chip" aria-pressed="${s.id === space.id}" data-space="${s.id}">${esc(s.name)}</button>`).join('');
   $('people-list').innerHTML = people.map((p) => `<li>
@@ -103,12 +141,12 @@ function draw() {
   </li>`).join('');
   $('nudge-all').hidden = !others().length;
   $('invite-form').hidden = $('space-form').hidden = !space?.mine;
+  $('space-theirs').hidden = !space || space.mine;
   $('own-start').hidden = !space || spaces.some((s) => s.mine);
   const { text, button } = notifyState();
   $('notify-status').textContent = text;
   $('notify-toggle').hidden = !button;
   $('notify-toggle').textContent = button ?? '';
-  $('app-part').hidden = !APP;
   $('app-status').textContent = APP?.text ?? '';
   $('app-update').hidden = !APP?.button;
   $('app-update').textContent = APP?.button ?? '';
@@ -117,6 +155,8 @@ function draw() {
   ask.hidden = !others().length || !!subscription || !!localStorage.notifyLater
     || (SUPPORTED ? Notification.permission === 'denied' : !IPHONE || INSTALLED);
   ask.querySelector('span').textContent = `Turn on notifications to hear from ${names(others().map((p) => p.name))}.`;
+  menu();
+  showPage(false);
   redraw();
 }
 
@@ -157,20 +197,23 @@ function fill() {
   $('space-places').value = space?.places.join(', ') ?? '';
 }
 
-$('people-open').addEventListener('click', () => {
-  fill();
-  draw();
-  $('people').showModal();
-  refresh().then(() => { if (!$('people').contains(document.activeElement) || !document.activeElement.matches('input')) fill(); });
+$('people-open').addEventListener('click', () => { location.hash = '#settings'; });
+addEventListener('hashchange', () => {
+  showPage(true);
+  if (!inSettings()) return;
+  $('people-title').focus({ preventScroll: true }); // so a screen reader says where this is
+  // Someone may have joined or left meanwhile. What is being typed stays.
+  refresh().then(() => { if (!document.activeElement?.matches('#settings input')) fill(); });
 });
-$('people-close').addEventListener('click', () => $('people').close());
-$('nudge-all').addEventListener('click', () => { $('people').close(); nudge({}); });
+showPage(true);
+$('game-on').addEventListener('change', () => setTimeout(menu, 600)); // after game.js has saved it
+$('nudge-all').addEventListener('click', () => nudge({}));
 $('notify-toggle').addEventListener('click', (e) => toggle(e.currentTarget));
 // The app answers "honeydew:update" itself: it looks for a newer version and installs it. An older one opens the file.
 $('app-update').addEventListener('click', () => { location.href = APP.old ? APP_FILE : 'honeydew:update'; });
 
 const [turnOnNow, notNow] = $('ask-notify').querySelectorAll('button');
-turnOnNow.addEventListener('click', () => (SUPPORTED ? toggle(turnOnNow) : $('people-open').click()));
+turnOnNow.addEventListener('click', () => { if (SUPPORTED) toggle(turnOnNow); else location.hash = '#settings/notifications'; });
 notNow.addEventListener('click', () => { localStorage.notifyLater = '1'; draw(); });
 
 $('me-form').addEventListener('submit', async (e) => {

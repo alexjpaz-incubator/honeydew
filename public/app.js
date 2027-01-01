@@ -4,7 +4,7 @@ import { startBatch } from './batch.js';
 import { findPhoto } from './finder.js';
 import { drawGame, loadGame, openRewards, playing, startGame, takeGame, worthChips, worthPart } from './game.js';
 import { openInvite } from './join.js';
-import { nudge, nudgeButton, openSpace, startPeople } from './people.js';
+import { inSettings, nudge, nudgeButton, openSpace, startPeople } from './people.js';
 import { APP_FILE, appState, stayFresh } from './updates.js';
 import { api, downscale, esc, ico, showSpace, toast } from './util.js';
 
@@ -20,7 +20,7 @@ let filter = ''; // a place, on the To get and Tasks views
 let group = ''; // a tag, on the Items and Lists views
 let selected = null; // a Set of item ids while selecting several
 
-const view = () => ({ '#list': 'list', '#tasks': 'tasks' })[location.hash] ?? 'all';
+const view = () => ({ '#list': 'list', '#tasks': 'tasks' })[location.hash] ?? (inSettings() ? 'settings' : 'all');
 const find = (id) => items.find((i) => i.id === Number(id));
 const findTask = (id) => tasks.find((t) => t.id === Number(id));
 const keepTask = (task) => { tasks = tasks.map((t) => (t.id === task.id ? task : t)); };
