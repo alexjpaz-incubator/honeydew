@@ -179,8 +179,9 @@ function redraw() {
     $(id).hidden = !n;
     $(id).textContent = n;
   }
-  $('add').querySelector('svg').toggleAttribute('hidden', now === 'tasks');
-  $('add').querySelector('span').textContent = now === 'tasks' ? 'Add task' : 'Add item';
+  $('add-photo').toggleAttribute('hidden', now === 'tasks');
+  $('add-plus').toggleAttribute('hidden', now !== 'tasks');
+  $('add').ariaLabel = $('add').title = now === 'tasks' ? 'Add task' : 'Add item';
   drawGame(now === 'tasks');
   $('find').hidden = now === 'tasks' || !items.length;
   document.body.classList.toggle('no-places', !places.length);
