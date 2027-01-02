@@ -246,6 +246,7 @@ async function deleteList(env, space, id) {
 // ---------- tasks ----------
 
 const MAX_REPEAT_DAYS = 365;
+const MAX_REPEAT_MONTHS = 24;
 
 function badge(v) {
   if (v !== null && !BADGES.includes(v)) throw new HttpError(400, `icon must be one of ${BADGES.join(', ')}, or null`);
@@ -294,6 +295,14 @@ function repeatDays(v) {
   return v;
 }
 
+function repeatMonths(v) {
+  if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= MAX_REPEAT_MONTHS)) throw new HttpError(400, `repeat_months must be 1 to ${MAX_REPEAT_MONTHS}, or null`);
+  return v;
+}
+
+// When a task that was done at doneAt comes back, or null if it doesn't repeat.
+const nextTime = (doneAt, days, months, zone) => (days ? comesBack(doneAt, days, zone ?? 'UTC') : months ? comesBack(doneAt, 0, zone ?? 'UTC', months) : null);
+
 function worth(v) {
   if (!WORTH.includes(v)) throw new HttpError(400, `points must be one of ${WORTH.join(', ')}`);
   return v;
@@ -302,34 +311,38 @@ function worth(v) {
 // due: a day, as yyyy-mm-dd. The task waits until then, such as the next refill or an appointment.
 async function addTask(request, env, ctx, me) {
   const { space } = me;
-  const { name, places = [], repeat_days: repeat = null, points = 10, icon = null, area: part = null, due = null, zone } = await body(request);
+  const { name, places = [], repeat_days: repeat = null, repeat_months: monthly = null, points = 10, icon = null, area: part = null, due = null, zone } = await body(request);
   const where = knownZone(zone) ?? null;
   const wait = due === null ? { done_at: null, due_at: null } : waitFor(due, where);
-  const { id } = await env.DB.prepare('INSERT INTO tasks (space_id, name, places, repeat_days, points, icon, area, done_at, due_at, zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
-    .bind(space.id, cleanName(name), placeList(space, places), repeatDays(repeat), worth(points), badge(icon), area(part), wait.done_at, wait.due_at, where).first();
+  if (repeat !== null && monthly !== null) throw new HttpError(400, 'Set repeat_days or repeat_months, not both');
+  const { id } = await env.DB.prepare('INSERT INTO tasks (space_id, name, places, repeat_days, repeat_months, points, icon, area, done_at, due_at, zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+    .bind(space.id, cleanName(name), placeList(space, places), repeatDays(repeat), repeatMonths(monthly), worth(points), badge(icon), area(part), wait.done_at, wait.due_at, where).first();
   tellAdded(request, env, ctx, me, 'tasks', [id]);
   return json({ task: view(space, await requireTask(env, space, id)) }, 201);
 }
 
-// Any of { name, places, repeat_days, points, icon, area, due, done }. What is left out stays as it is. due moves the day
+// Any of { name, places, repeat_days, repeat_months, points, icon, area, due, done }. What is left out stays as it is.
+// Setting one of repeat_days and repeat_months clears the other. due moves the day
 // a waiting task comes back, or makes it wait until that day. zone is the time zone of the one asking.
 // { done: false, undo: true } takes back that it was done. Without undo, a repeating task is only needed again early.
 async function updateTask(request, env, me, id) {
   const { space } = me;
-  const { name, places, repeat_days: repeat, points, icon, area: part, due: on, done, undo, zone } = await body(request);
+  const { name, places, repeat_days: repeat, repeat_months: monthly, points, icon, area: part, due: on, done, undo, zone } = await body(request);
   if (done !== undefined && typeof done !== 'boolean') throw new HttpError(400, 'done must be true or false');
   await bringBack(env, space);
   const old = await requireTask(env, space, id);
-  const days = repeat === undefined ? old.repeat_days : repeatDays(repeat);
+  if (repeat != null && monthly != null) throw new HttpError(400, 'Set repeat_days or repeat_months, not both');
+  const days = repeat === undefined ? (monthly != null ? null : old.repeat_days) : repeatDays(repeat);
+  const months = monthly === undefined ? (repeat != null ? null : old.repeat_months) : repeatMonths(monthly);
   const where = knownZone(zone) ?? old.zone;
   const wasDone = old.done_at !== null;
   const isDone = done ?? wasDone;
   let doneAt = isDone ? old.done_at ?? new Date().toISOString() : null;
   let due = isDone === wasDone ? old.due_at : null;
-  if (isDone && (!wasDone || days !== old.repeat_days)) due = days ? comesBack(doneAt, days, where ?? 'UTC') : null;
+  if (isDone && (!wasDone || days !== old.repeat_days || months !== old.repeat_months)) due = nextTime(doneAt, days, months, where);
   if (on !== undefined && on !== null && done === undefined) ({ done_at: doneAt, due_at: due } = waitFor(on, where, old.done_at));
-  const changes = [env.DB.prepare('UPDATE tasks SET name = ?, places = ?, repeat_days = ?, points = ?, icon = ?, area = ?, done_at = ?, due_at = ?, zone = ? WHERE id = ?')
-    .bind(name === undefined ? old.name : cleanName(name), places === undefined ? old.places : placeList(space, places), days,
+  const changes = [env.DB.prepare('UPDATE tasks SET name = ?, places = ?, repeat_days = ?, repeat_months = ?, points = ?, icon = ?, area = ?, done_at = ?, due_at = ?, zone = ? WHERE id = ?')
+    .bind(name === undefined ? old.name : cleanName(name), places === undefined ? old.places : placeList(space, places), days, months,
       points === undefined ? old.points : worth(points), icon === undefined ? old.icon : badge(icon), part === undefined ? old.area : area(part), doneAt, due, where, id)];
   if (isDone && !wasDone) {
     // In game mode it earns the task's points, but once a day, so doing it over and over doesn't add up.
@@ -337,7 +350,7 @@ async function updateTask(request, env, me, id) {
       SELECT ?1, id, ?3, ?4, CASE WHEN (SELECT game FROM spaces WHERE id = ?1)
         AND NOT EXISTS (SELECT 1 FROM completions WHERE task_id = ?2 AND points > 0 AND done_at >= ?5) THEN points ELSE 0 END FROM tasks WHERE id = ?2`)
       .bind(space.id, id, me.id, doneAt, comesBack(doneAt, 0, where ?? 'UTC')));
-  } else if (!isDone && wasDone && (undo || !old.repeat_days)) {
+  } else if (!isDone && wasDone && (undo || !(old.repeat_days || old.repeat_months))) {
     changes.push(env.DB.prepare('DELETE FROM completions WHERE task_id = ? AND done_at = ?').bind(id, old.done_at));
   }
   await env.DB.batch(changes);

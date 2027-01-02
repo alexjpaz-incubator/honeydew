@@ -9,10 +9,15 @@ function offset(zone, time) {
   return Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second')) - Math.floor(time / 1000) * 1000;
 }
 
-/** The midnight that starts the day `days` after `from`, both ISO times. */
-export function comesBack(from, days, zone) {
+/**
+ * The midnight that starts the day `days` after `from`, both ISO times. With `months`, that many calendar months
+ * later instead, on the same day of the month, or its last day when it is shorter (31 January, then 28 February).
+ */
+export function comesBack(from, days, zone, months = 0) {
   const local = new Date(Date.parse(from) + offset(zone, Date.parse(from)));
-  const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + days);
+  const [y, m] = [local.getUTCFullYear(), local.getUTCMonth() + months];
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const midnight = Date.UTC(y, m, Math.min(local.getUTCDate(), last) + days);
   const guess = midnight - offset(zone, midnight);
   return new Date(midnight - offset(zone, guess)).toISOString(); // again, as the clocks may change that day
 }
