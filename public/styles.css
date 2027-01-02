@@ -368,3 +368,25 @@ input[type=date] { color: inherit; color-scheme: light dark; }
   nav a.small { flex: none; padding: 0 6px; }
   nav a.small .wide { display: none; }
 }
+
+/* The menu of a row: one action a line. */
+#row-menu { padding: 14px 8px 8px; }
+#row-menu h2 { margin: 0 10px 6px; font-size: 1.05rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: inherit; font-size: 1rem; text-align: left; }
+.menu button:active, .menu button:focus-visible { background: var(--soft); }
+.menu .ico { width: 24px; height: 24px; color: var(--accent); }
+.menu .danger, .menu .danger .ico { color: var(--danger); }
+
+/* Popups: the buttons stay at the bottom while the rest scrolls, the picture is small, and chips keep to one line. */
+dialog form > .row:last-child { position: sticky; bottom: -18px; z-index: 1; flex-wrap: nowrap; margin: 12px -18px -18px; padding: 10px 18px 14px; border-top: 1px solid var(--line); background: var(--surface); }
+dialog form > .row:last-child .btn { min-height: 44px; }
+dialog .chips:not(.badges) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -18px; padding-inline: 18px; }
+dialog .chips:not(.badges)::-webkit-scrollbar { display: none; }
+dialog .chips:not(.badges) .chip { flex: none; white-space: nowrap; }
+#preview { float: left; width: 76px; height: 76px; max-height: none; margin: 0 12px 6px 0; }
+#preview:not([hidden]) ~ .photo-row { flex-wrap: nowrap; }
+#preview:not([hidden]) ~ .photo-row .btn { flex: 1; min-height: 76px; padding: 0; justify-content: center; }
+#preview:not([hidden]) ~ .photo-row span { display: none; }
+#preview:not([hidden]) ~ .photo-row .ico { margin: 0; }
+#credit { clear: both; margin: 0; font-size: .8rem; }
+#editor-form label[for=name] { clear: both; }

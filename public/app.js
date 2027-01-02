@@ -1,14 +1,15 @@
 // Honeydew front end: one page, no build step.
+import './dialogs.js';
 import { animate, swipeTabs } from './motion.js';
-import { BADGES, BADGE_GROUPS } from './badges.js';
+import { BADGES, BADGE_GROUPS, BADGE_WORDS } from './badges.js';
 import { startBatch } from './batch.js';
 import { findPhoto } from './finder.js';
 import { drawGame, loadGame, openRewards, playing, scores, startGame, takeGame, worthChips, worthPart } from './game.js';
-import { gestures, swipeRows, swipesRow } from './gestures.js';
+import { ACTIONS, gestures, swipeRows, swipesRow } from './gestures.js';
 import { AREAS, KINDS, healthPage, healthTasks, localDay } from './health.js';
 import { dashboard } from './home.js';
 import { openInvite } from './join.js';
-import { canNudge, inSettings, nudge, nudgeButton, openSpace, startPeople } from './people.js';
+import { canNudge, inSettings, nudge, openSpace, startPeople } from './people.js';
 import { APP_FILE, appState, stayFresh } from './updates.js';
 import { api, downscale, esc, ico, showSpace, toast } from './util.js';
 
@@ -73,14 +74,12 @@ const part = (icon, text) => `<span class="part">${icon ? ico(icon) : ''}${esc(t
 const whereParts = (x) => (x.places.length ? part('pin', x.places.join(', ')) : places.length ? part('', 'Any place') : '');
 const tagParts = (x) => (x.tags.length ? part('tag', x.tags.join(', ')) : '');
 
-const AGAIN = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>';
 
-const DOTS = '<svg class="dots" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>';
 
 const tick = () => (selected ? '<span class="tick" aria-hidden="true">✓</span>' : '');
 // While selecting, the main button of a card or row picks it, and the others do nothing.
 // Otherwise a card opens the item, and a row opens what can be done with it on its list.
-const main = (i, inList = false) => (selected ? `data-act="select" aria-pressed="${selected.has(i.id)}" aria-label="Select ${esc(i.name)}"` : inList ? `data-act="more" aria-label="Move, take off or edit ${esc(i.name)}"` : `data-act="edit" aria-label="Edit ${esc(i.name)}"`);
+const main = (i, inList = false) => (selected ? `data-act="select" aria-pressed="${selected.has(i.id)}" aria-label="Select ${esc(i.name)}"` : inList ? `data-act="menu" aria-label="${esc(i.name)}: got it, move, edit and more"` : `data-act="edit" aria-label="Edit ${esc(i.name)}"`);
 const picked = (i) => (selected?.has(i.id) ? ' picked' : '');
 const off = () => (selected ? 'inert' : '');
 
@@ -96,13 +95,10 @@ function card(i) {
   </article>`;
 }
 
+// A row has no buttons of its own: a tap or a hold opens its menu, and a swipe does what Settings > Gestures chose.
 function row(i) {
   return `<li class="${isGot(i) ? 'got' : ''}${picked(i)}" data-id="${i.id}">
-    <button type="button" class="open" ${main(i, true)}>${photo(i)}${tick()}<span class="text"><span class="name">${esc(i.name)}</span><span class="where">${whereParts(i)}${tagParts(i)}</span></span>${selected ? '' : DOTS}</button>
-    ${isGot(i)
-      ? `<button type="button" class="btn again" data-act="again" aria-label="Get more ${esc(i.name)}" title="Get more" ${off()}>${AGAIN}</button>`
-      : `${selected ? '' : nudgeButton(i.name)}
-        <button type="button" class="btn primary" data-act="got" aria-label="Got ${esc(i.name)}" ${off()}>Got it</button>`}
+    <button type="button" class="open" ${main(i, true)}>${photo(i)}${tick()}<span class="text"><span class="name">${esc(i.name)}</span><span class="where">${whereParts(i)}${tagParts(i)}</span></span></button>
   </li>`;
 }
 
@@ -125,7 +121,6 @@ function taskRow(t) {
     <button type="button" class="open task" data-act="edit-task" aria-label="Edit ${esc(t.name)}">${badgeOf(t)}<span><span class="name">${esc(t.name)}</span>
       <span class="where">${whereParts(t)}${t.repeat_days ? part('repeat', repeatText(t.repeat_days)) : ''}${t.done_at ? '' : worthPart(t)}</span>
       ${back || last ? `<span class="where">${esc([back, last].filter(Boolean).join('. '))}</span>` : ''}</span></button>
-    ${t.done_at && !t.repeat_days ? '' : nudgeButton(t.name)}
   </li>`;
 }
 
@@ -341,6 +336,7 @@ $('items').addEventListener('click', (e) => {
 function doAct(act, id) {
   // After what was just tapped is saved, so the other person finds it there.
   if (act === 'nudge') return saving.then(() => nudge(view() === 'tasks' ? { task: Number(id) } : { item: Number(id) })).then(load); // a nudge brings a task back early
+  if (act === 'menu') return openMenu(id);
   if (act === 'edit-task') return openTask(findTask(id));
   if (act === 'done') {
     const { name, done_at: before, points, last_done_at: last } = findTask(id);
@@ -450,6 +446,7 @@ const rowKind = () => (selected ? '' : { list: 'item', tasks: 'task' }[view()] ?
 // Does what Settings > Gestures chose for a swipe or a hold.
 function gesture(action, id) {
   if (action === 'none') return;
+  if (action === 'menu') return openMenu(id);
   if (action === 'select') return pick(id);
   if (action === 'nudge') return canNudge() ? doAct('nudge', id) : toast('Nobody else is here to nudge yet');
   if (view() === 'tasks') return findTask(id) && doAct(action === 'edit' ? 'edit-task' : 'done', id);
@@ -458,6 +455,27 @@ function gesture(action, id) {
   if (action === 'got') return doAct(isGot(item) ? 'again' : 'got', id);
   if (action === 'off') return toast(`${item.name} is off the list`, setMany([item], () => ({ needed: false, list_id: null, places: [] })));
   doAct(action, id); // more, edit
+}
+
+// Everything that can be done with a row, as a list to pick from. What is picked is done like a gesture.
+async function openMenu(id) {
+  const kind = view() === 'tasks' ? 'task' : 'item';
+  const it = kind === 'task' ? findTask(id) : find(id);
+  if (!it) return;
+  const words = { got: isGot(it) ? 'Get more' : 'Got it', done: it.done_at ? 'Not done' : 'Done', more: 'Move or change place', nudge: 'Nudge the others' };
+  $('row-menu-title').textContent = it.name;
+  $('row-menu-list').innerHTML = Object.entries(ACTIONS[kind])
+    .filter(([action]) => !['menu', 'none'].includes(action) && (action !== 'nudge' || (canNudge() && !(it.done_at && !it.repeat_days))))
+    .map(([action, [icon, label]]) => `<button value="${action}" class="${action === 'off' ? 'danger' : ''}">${ico(icon)}${words[action] ?? label}</button>`).join('');
+  // After a hold the finger is still down, and lifting it over the menu must not pick from it.
+  if (held) {
+    $('row-menu-list').inert = true;
+    const wake = () => setTimeout(() => { $('row-menu-list').inert = false; }, 120);
+    addEventListener('pointerup', wake, { once: true });
+    addEventListener('pointercancel', wake, { once: true });
+  } else $('row-menu-list').inert = false;
+  const action = await ask('row-menu');
+  if (action) gesture(action, id);
 }
 
 $('items').addEventListener('pointerdown', (e) => {
@@ -864,10 +882,12 @@ const drawTaskPlaces = () => {
 // Tapping the one that is on takes it off again.
 // The badges by group, narrowed to those whose name or group has the words typed above them.
 const drawBadges = () => {
-  const words = $('task-badge-find').value.trim().toLowerCase();
+  // Every word typed has to start a word of the badge: "cat" finds the cat, and not Medication.
+  const typed = $('task-badge-find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = (text) => { const words = text.toLowerCase().split(/[^a-z0-9]+/); return typed.every((t) => words.some((w) => w.startsWith(t))); };
   const button = ([name, label]) => `<button type="button" class="chip" aria-pressed="${name === editingTask.icon}" aria-label="${label}" title="${label}" data-badge="${name}">${ico(`badge-${name}`)}</button>`;
   const groups = Object.entries(BADGE_GROUPS)
-    .map(([group, all]) => [group, Object.entries(all).filter(([name, label]) => `${group} ${label} ${name}`.toLowerCase().includes(words))])
+    .map(([group, all]) => [group, Object.entries(all).filter(([name, label]) => found(`${group} ${label} ${name} ${BADGE_WORDS[name] ?? ''}`))])
     .filter(([, some]) => some.length);
   $('task-badge').innerHTML = groups.map(([group, some]) => `<h4>${group}</h4><div class="chips badges">${some.map(button).join('')}</div>`).join('')
     || '<p class="hint">No badge like that.</p>';
