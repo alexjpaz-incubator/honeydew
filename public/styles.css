@@ -143,6 +143,10 @@ main .rows .nudge .ico { width: 22px; height: 22px; }
 .badges .ico { width: 22px; height: 22px; }
 .finished .name { color: var(--muted); text-decoration: line-through; }
 .got .photo { opacity: .5; }
+/* A stand-in while the real photo is fetched and saved. */
+.arriving { filter: blur(1px); opacity: .75; }
+@media (prefers-reduced-motion: no-preference) { .arriving { animation: arriving 1.2s ease-in-out infinite alternate; } }
+@keyframes arriving { to { opacity: .45; } }
 .got .name { color: var(--muted); text-decoration: line-through; }
 main .rows .again { flex: none; width: 40px; padding: 0; color: var(--accent); }
 .later { margin: 16px 0 0; font-size: 1rem; }
