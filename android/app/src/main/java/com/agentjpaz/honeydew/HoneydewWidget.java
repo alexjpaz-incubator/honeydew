@@ -108,6 +108,7 @@ public final class HoneydewWidget extends AppWidgetProvider {
             case "pharmacy" -> R.drawable.badge_pharmacy;
             case "tooth" -> R.drawable.badge_tooth;
             case "doctor" -> R.drawable.badge_doctor;
+            case "stethoscope" -> R.drawable.badge_stethoscope;
             case "hospital" -> R.drawable.badge_hospital;
             case "vaccine" -> R.drawable.badge_vaccine;
             case "pulse" -> R.drawable.badge_pulse;
