@@ -137,11 +137,15 @@ const actionFor = (p) => {
 function draw() {
   $('spaces').hidden = spaces.length < 2;
   $('spaces').innerHTML = spaces.map((s) => `<button type="button" class="chip" aria-pressed="${s.id === space.id}" data-space="${s.id}">${esc(s.name)}</button>`).join('');
-  $('people-list').innerHTML = people.map((p) => `<li>
-    <span><span class="name">${esc(p.name)}${p.id === me ? ' (you)' : ''}</span><span class="where">${esc(p.email)}</span>
+  $('people-list').innerHTML = people.map((p) => (p.id === naming ? `<li><form class="row" data-nickname="${p.id}">
+      <input maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(p.real ? p.name : '')}" placeholder="What you call ${esc(p.real ?? p.name)}" aria-label="Your nickname for ${esc(p.real ?? p.name)}">
+      <button type="submit" class="btn primary">Save</button>
+    </form></li>` : `<li>
+    <span><span class="name">${esc(p.name)}${p.id === me ? ' (you)' : ''}</span><span class="where">${p.real ? `${esc(p.real)}, ` : ''}${esc(p.email)}</span>
     <span class="where">${p.owner ? 'Owner. ' : ''}${p.notified ? 'Gets notifications' : 'Notifications are off'}</span></span>
+    ${p.id === me ? '' : `<button type="button" class="icon-btn" data-name="${p.id}" aria-label="Your nickname for ${esc(p.name)}" title="Nickname">${ico('edit')}</button>`}
     ${actionFor(p)}
-  </li>`).join('') + invites.map((i) => `<li>
+  </li>`)).join('') + invites.map((i) => `<li>
     <span><span class="name">${esc(i.label || 'Someone')}</span><span class="where">Invited${i.own ? ' to their own Honeydew' : ''}. The link isn't used yet.</span>
     <button type="button" class="link" data-send="${i.id}">Send the link</button></span>
     <button type="button" class="btn danger" data-invite="${i.id}" aria-label="Cancel the invite for ${esc(i.label || 'someone')}">Cancel</button>
@@ -329,8 +333,24 @@ async function sendLink(token) {
   } catch (err) { if (err.name !== 'AbortError') $('people-error').textContent = `Send them this link: ${url}`; }
 }
 
+// A nickname is saved when its field is sent, empty to take it off. Only the one who set it sees it.
+let naming = 0; // the person whose nickname is being typed
+$('people-list').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = Number(e.target.dataset.nickname);
+  const name = e.target.querySelector('input').value;
+  naming = 0;
+  if (await run(() => api(`/api/people/${id}/nickname`, { method: 'PUT', json: { name } }).then(take), name.trim() ? 'Saved. Only you see this name' : undefined)) await reload();
+});
+
 $('people-list').addEventListener('click', async (e) => {
-  const { person, invite, send } = e.target.closest('button')?.dataset ?? {};
+  const { person, invite, send, name: named } = e.target.closest('button')?.dataset ?? {};
+  if (named) {
+    naming = Number(named);
+    draw();
+    $('people-list').querySelector('input').focus();
+    return;
+  }
   if (send) return sendLink(invites.find((i) => i.id === Number(send)).token);
   if (invite) return run(() => api(`/api/invites/${invite}`, { method: 'DELETE' }));
   if (!person) return;

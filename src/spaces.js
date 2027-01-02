@@ -11,7 +11,7 @@ const MAX_PLACES = 20;
 const NOT_INVITED = (email) => new HttpError(403, `${email} isn't invited to Honeydew yet. If someone sent you an invite link, open that. If not, ask them for one.`);
 
 // The person with this address and the space they are looking at: { id, name, email, space: { id, name, places, looks, owner_id } }.
-// looks says how each place is drawn: { place: { icon, color } }.
+// looks says how each place is drawn: { place: { icon, color } }. viewer is the person again, for the names they see.
 // Every query about items, lists and tasks takes its space from here. wanted: the space that the page shows, if it said.
 export async function enter(env, email, wanted) {
   const find = () => env.DB.prepare(`SELECT p.id, p.name, p.email, s.id AS space_id, s.name AS space_name, s.places, s.place_looks, s.owner_id
@@ -25,7 +25,7 @@ export async function enter(env, email, wanted) {
   }
   return {
     id: row.id, name: row.name, email: row.email,
-    space: { id: row.space_id, name: row.space_name, places: JSON.parse(row.places), looks: looksOf(JSON.parse(row.places), JSON.parse(row.place_looks)), owner_id: row.owner_id },
+    space: { id: row.space_id, name: row.space_name, places: JSON.parse(row.places), looks: looksOf(JSON.parse(row.places), JSON.parse(row.place_looks)), owner_id: row.owner_id, viewer: row.id },
   };
 }
 

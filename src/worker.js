@@ -3,6 +3,7 @@ import { signedInAs } from './access.js';
 import { BADGES } from './badges.js';
 import { WORTH, gameRoute } from './game.js';
 import { HttpError, body, cleanName, json } from './http.js';
+import { nameFor } from './names.js';
 import { peopleRoute, tellAdded } from './people.js';
 import { googleRoute, syncSoon, syncSpace } from './google.js';
 import { bringBack, comesBack, knownZone, nextTime, startOf } from './repeat.js';
@@ -255,7 +256,8 @@ function badge(v) {
 }
 
 // With when it was last done, and by whom.
-const TASKS = `SELECT tasks.*, c.done_at AS last_done_at, people.name AS last_done_by FROM tasks
+// last_done_by is what the one looking calls that person.
+const TASKS = (space) => `SELECT tasks.*, c.done_at AS last_done_at, ${nameFor(space.viewer)} AS last_done_by FROM tasks
   LEFT JOIN completions c ON c.id = (SELECT max(id) FROM completions WHERE task_id = tasks.id)
   LEFT JOIN people ON people.id = c.person_id`;
 
@@ -288,12 +290,12 @@ function toGoogle(env, ctx, space, response) {
 async function listTasks(env, ctx, space) {
   await syncSoon(env, ctx, space.id);
   await bringBack(env, space);
-  const { results } = await env.DB.prepare(`${TASKS} WHERE tasks.space_id = ? ORDER BY tasks.created_at, tasks.id`).bind(space.id).all();
+  const { results } = await env.DB.prepare(`${TASKS(space)} WHERE tasks.space_id = ? ORDER BY tasks.created_at, tasks.id`).bind(space.id).all();
   return json({ tasks: results.map((row) => view(space, row)), places: space.places, looks: space.looks, space: space.id });
 }
 
 async function requireTask(env, space, id) {
-  const task = await env.DB.prepare(`${TASKS} WHERE tasks.id = ? AND tasks.space_id = ?`).bind(id, space.id).first();
+  const task = await env.DB.prepare(`${TASKS(space)} WHERE tasks.id = ? AND tasks.space_id = ?`).bind(id, space.id).first();
   if (!task) throw new HttpError(404, 'That task was deleted');
   return task;
 }

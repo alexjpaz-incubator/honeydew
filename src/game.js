@@ -1,5 +1,6 @@
 // Game mode, for each space that turns it on: finished tasks earn points, and people spend them on rewards
 // that they set for each other. The points of a finished task are in completions.points (src/worker.js).
+import { nameFor } from './names.js';
 import { HttpError, body, cleanName, json } from './http.js';
 import { tellOthers } from './people.js';
 
@@ -27,7 +28,7 @@ export async function gameRoute(request, env, ctx, me, path) {
 async function show(env, me) {
   const [{ results: [{ game }] }, { results: scores }, { results: rewards }] = await env.DB.batch([
     env.DB.prepare('SELECT game FROM spaces WHERE id = ?').bind(me.space.id),
-    env.DB.prepare(`SELECT id, name, ${EARNED('?1', 'people.id')} AS earned, ${EARNED('?1', 'people.id')} - ${SPENT('?1', 'people.id')} AS points
+    env.DB.prepare(`SELECT id, ${nameFor(me.id)} AS name, ${EARNED('?1', 'people.id')} AS earned, ${EARNED('?1', 'people.id')} - ${SPENT('?1', 'people.id')} AS points
       FROM people JOIN members ON person_id = id WHERE members.space_id = ?1 ORDER BY earned DESC, id`).bind(me.space.id),
     env.DB.prepare(`SELECT id, name, cost, from_id, for_id, unlocked_at FROM rewards WHERE space_id = ?1 AND given_at IS NULL
       AND from_id IN (SELECT person_id FROM members WHERE space_id = ?1) AND for_id IN (SELECT person_id FROM members WHERE space_id = ?1)
