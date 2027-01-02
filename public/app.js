@@ -105,8 +105,9 @@ function row(i) {
   </li>`;
 }
 
-const REPEATS = new Map([[1, 'Every day'], [7, 'Every week'], [14, 'Every 2 weeks']]);
-const repeatText = (days) => REPEATS.get(days) ?? `Every ${days} days`;
+// Whole weeks are said in weeks; 7 days and 1 week are the same thing.
+const repeatParts = (days) => (days % 7 ? [days, 'days'] : [days / 7, 'weeks']);
+const repeatText = (days) => { const [n, unit] = repeatParts(days); return n === 1 ? `Every ${unit.slice(0, -1)}` : `Every ${n} ${unit}`; };
 
 // Whole days from today: 0 is today, -1 yesterday.
 const daysAway = (time) => Math.round((new Date(time).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
@@ -879,7 +880,7 @@ function openTask(task, preset = {}) {
 }
 
 const drawTaskPlaces = () => {
-  $('task-places').innerHTML = places.map((p) => chip(p, editingTask.places.includes(p), `data-place="${esc(p)}"`)).join('');
+  $('task-places').innerHTML = places.map((p) => chip(p, editingTask.places.includes(p), `data-place="${esc(p)}"`, placeMark(p))).join('');
 };
 
 // Tapping the one that is on takes it off again.
@@ -907,19 +908,24 @@ $('task-badge').addEventListener('click', (e) => {
   $('task-badge').querySelector(`[data-badge="${name}"]`).focus({ preventScroll: true });
 });
 
+// One line: "Every [2] [weeks]", or "Doesn't repeat". Any number of days (up to a year) or weeks.
 function drawRepeat() {
-  const now = editingTask.repeat;
-  // Claude can set any number of days, so what is set is offered too.
-  const days = [...new Set([1, 2, 3, 7, 14, 30, 90, ...(now ? [now] : [])])].sort((a, b) => a - b);
-  $('task-repeat').innerHTML = chip("Doesn't repeat", !now, 'data-days=""') + days.map((n) => chip(repeatText(n), n === now, `data-days="${n}"`)).join('');
+  const [n, unit] = editingTask.repeat ? repeatParts(editingTask.repeat) : ['', ''];
+  $('task-repeat').classList.toggle('repeating', !!unit);
+  $('task-repeat-n').value = n;
+  $('task-repeat-n').max = unit === 'weeks' ? 52 : 365;
+  $('task-repeat-unit').value = unit;
 }
-$('task-repeat').addEventListener('click', (e) => {
-  const days = e.target.closest('[data-days]')?.dataset.days;
-  if (days === undefined) return;
-  editingTask.repeat = Number(days) || null;
-  drawRepeat();
-  $('task-repeat').querySelector('[aria-pressed=true]').focus();
-});
+function readRepeat() {
+  const unit = $('task-repeat-unit').value;
+  const size = unit === 'weeks' ? 7 : 1;
+  const n = Math.round(Number($('task-repeat-n').value)) || 1;
+  editingTask.repeat = unit ? Math.min(Math.max(n, 1), Math.floor(365 / size)) * size : null;
+}
+$('task-repeat-unit').addEventListener('change', () => { readRepeat(); drawRepeat(); });
+// While typing, the number is left alone; it is tidied when the field is left.
+$('task-repeat-n').addEventListener('input', readRepeat);
+$('task-repeat-n').addEventListener('change', () => { readRepeat(); drawRepeat(); });
 
 const drawArea = () => {
   $('task-area').innerHTML = chip('Not on it', !editingTask.area, 'data-area=""') + Object.entries(AREAS).map(([area, label]) => chip(label, area === editingTask.area, `data-area="${area}"`)).join('');
