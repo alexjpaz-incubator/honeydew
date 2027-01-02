@@ -13,8 +13,8 @@ const block = (title, rows) => (rows.length ? `<h3>${title}</h3><div class="rows
 const badge = (t) => (t.icon ? `<span class="badge">${ico(`badge-${t.icon}`)}</span>` : ico('tasks'));
 const TOP = 4;
 
-// scores: [{ name, earned }] while game mode is on, or [].
-export function dashboard({ items, lists, tasks, places, listOf, scores }) {
+// scores: [{ name, earned }] while game mode is on, or []. health: the refills and appointments, soonest first.
+export function dashboard({ items, lists, tasks, places, listOf, scores, health }) {
   const needed = items.filter((i) => i.needed_at).sort((a, b) => a.needed_at.localeCompare(b.needed_at));
   const todo = tasks.filter((t) => !t.done_at);
   const doneToday = tasks.filter((t) => t.last_done_at && daysAgo(t.last_done_at) === 0);
@@ -32,6 +32,7 @@ export function dashboard({ items, lists, tasks, places, listOf, scores }) {
     ${scores.length ? `<a class="scoreboard" href="#tasks">${ico('trophy')}${scores.map((p) => `<span>${esc(p.name)} <strong>${p.earned}</strong></span>`).join('')}</a>` : ''}
     ${block('Places', places.map((p) => line('list', ico('pin'), p, `${at(needed, p)} to get, ${at(todo, p)} to do`, `data-place="${esc(p)}"`)))}
     ${block('Lists', lists.length > 1 ? lists.map((l) => line('list', ico('list'), l.name, `${needed.filter((i) => listOf(i) === l).length} to get`)) : [])}
+    ${block('Health', health.slice(0, TOP).map((t) => line('health', badge(t), t.name, !t.done_at ? 'due now' : t.due_at ? ahead(t.due_at) : 'no day set')))}
     ${block('Waiting longest', needed.slice(0, TOP).map((i) => line('list', ico('items'), i.name, `since ${ago(i.needed_at)}`)))}
     ${block('Next to do', todo.slice(0, TOP).map((t) => line('tasks', badge(t), t.name, t.places.join(', '))))}
     ${block('Coming back', back.slice(0, TOP).map((t) => line('tasks', badge(t), t.name, ahead(t.due_at))))}
