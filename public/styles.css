@@ -492,3 +492,12 @@ dialog .chips:not(.badges) .chip { flex: none; white-space: nowrap; }
 :is(.page, #health) a.btn { color: var(--text); text-decoration: none; }
 #health a.btn.primary { color: var(--on-accent, #10240c); }
 .log .open { align-self: stretch; margin: 0; }
+/* Health: the round tick. It fills and pops when tapped, before its row moves. */
+#health .tick { position: static; border-radius: 0; flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-right: -6px; padding: 0; border: 0; background: none; color: var(--accent); }
+#health .tick .ico { box-sizing: border-box; width: 26px; height: 26px; padding: 3px; border: 2px solid var(--accent); border-radius: 50%; }
+#health .tick.ticked .ico { background: var(--accent); color: var(--on-accent); animation: tick .26s cubic-bezier(.2, .8, .2, 1); }
+@keyframes tick { 0% { transform: scale(.7); } 60% { transform: scale(1.25); } 100% { transform: none; } }
+#health.moving .rows { overflow: visible; }
+#health.moving li.top { position: relative; z-index: 1; }
+.cal-link { display: inline-flex; align-items: center; color: var(--text); text-decoration: none; }
+#home .cal-link { min-height: 36px; margin-bottom: 8px; font-size: .9rem; color: var(--on-accent); }

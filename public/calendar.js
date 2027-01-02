@@ -1,5 +1,5 @@
 // The Calendar page, at "#calendar": appointments found in their Google Calendar, to put on the Health page, take
-// off it again, or leave out. Opened from the Health page and from Settings > Google Tasks.
+// off it again, or leave out. Opened from the dashboard, the Health page and Settings > Google Tasks.
 import { api, esc, ico } from './util.js';
 import { AREAS } from './health.js';
 
@@ -27,7 +27,7 @@ const line = (a, buttons) => `<li><span class="text"><span class="name">${esc(a.
 const part = (title, list, buttons, none) => `<h3>${title}</h3>${list.length ? `<ul class="rows">${list.map((a) => line(a, buttons(a))).join('')}</ul>` : `<p class="none">${none}</p>`}`;
 
 export function calendarPage() {
-  const head = `<a class="back" href="#health">${ico('back')}Health</a><h2>Calendar</h2>`;
+  const head = '<h2>Calendar</h2>';
   if (!asked) return `${head}<p class="none">Looking in your calendar…</p>`;
   if (!state.connected) return `${head}<p class="none">Google isn't connected yet. Appointments in your Google Calendar can be brought in once it is.</p><a class="btn primary" href="#settings/google">Connect Google</a>`;
   return `${head}

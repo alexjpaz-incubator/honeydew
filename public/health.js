@@ -27,7 +27,7 @@ function row(t) {
   return `<li data-id="${t.id}" class="${open ? 'due' : ''}">
     <button type="button" class="open task" data-act="edit-task" aria-label="Edit ${esc(t.name)}">${t.icon ? `<span class="badge">${ico(`badge-${t.icon}`)}</span>` : ''}<span class="text"><span class="name">${esc(t.name)}</span>
       <span class="where">${state}</span></span></button>
-    ${open ? `<button type="button" class="btn primary" data-act="done" aria-label="${refill ? 'Refilled' : 'Done'}: ${esc(t.name)}" title="${refill ? 'Refilled' : 'Done'}">${ico('check')}</button>` : ''}
+    ${open ? `<button type="button" class="tick" data-act="done" aria-label="${refill ? 'Refilled' : 'Done'}: ${esc(t.name)}" title="${refill ? 'Refilled' : 'Done'}">${ico('tick')}</button>` : ''}
   </li>`;
 }
 
@@ -35,9 +35,10 @@ const byDay = (a, b) => (a.done_at ? a.due_at ?? '9' : '0').localeCompare(b.done
 
 export const healthTasks = (tasks) => tasks.filter((t) => AREAS[t.area]).sort(byDay);
 
-// found: how many appointments in their Google Calendar could be added. They are on the Calendar page (calendar.js).
+// found: how many appointments in their Google Calendar could be added. They are on the Calendar page (calendar.js),
+// and the dashboard says so in words.
 export function healthPage(tasks, found = 0) {
-  return `<a class="btn cal-link${found ? ' primary' : ''}" href="#calendar">${ico('badge-calendar')}${found ? `${found} in your calendar to add` : 'Calendar'}</a>` + Object.entries(AREAS).map(([area, title]) => {
+  return `<a class="btn cal-link" href="#calendar">${ico('badge-calendar')}Calendar${found ? ` <span class="count">${found}</span>` : ''}</a>` + Object.entries(AREAS).map(([area, title]) => {
     const mine = healthTasks(tasks).filter((t) => t.area === area);
     return `<div class="list-head"><h2>${title}</h2>${Object.entries(KINDS).map(([kind, k]) => `<button type="button" data-add="${area}:${kind}" aria-label="${k.add}: ${title}">+ ${kind === 'refill' ? 'Refill' : 'Appointment'}</button>`).join('')}</div>
       ${mine.length ? `<ul class="rows">${mine.map(row).join('')}</ul>` : '<p class="none">Nothing yet.</p>'}`;
