@@ -47,7 +47,7 @@ public final class RefreshTest {
 
         FakeApi(String food, String tasks) {
             super("https://test.invalid");
-            answers.put("/api/outstanding", "{\"count\":0,\"food\":[" + food + "],\"tasks\":[" + tasks + "]}");
+            answers.put("/api/outstanding", "{\"count\":0,\"looks\":{\"Lake house\":{\"icon\":\"cabin\",\"color\":\"blue\"}},\"food\":[" + food + "],\"tasks\":[" + tasks + "]}");
         }
 
         final List<String> sent = new ArrayList<>();
@@ -338,7 +338,14 @@ public final class RefreshTest {
         assertEquals(2, rows.getChildCount());
         assertEquals("Call the plumber", ((TextView) rows.getChildAt(1).findViewById(R.id.row)).getText().toString());
         assertEquals("Lake house", ((TextView) rows.getChildAt(1).findViewById(R.id.place)).getText().toString());
-        assertEquals(View.GONE, rows.getChildAt(0).findViewById(R.id.place).getVisibility());
+        assertEquals("Lake house", rows.getChildAt(1).findViewById(R.id.place_icon).getContentDescription().toString());
+        assertNull(rows.getChildAt(0).findViewById(R.id.place));
+
+        // Something to get at two places shows both icons, without the names.
+        ViewGroup get = shown(Notifications.REMINDER_GET).bigContentView.apply(context, new FrameLayout(context)).findViewById(R.id.rows);
+        ViewGroup both = get.getChildAt(0).findViewById(R.id.places);
+        assertEquals(2, both.getChildCount());
+        assertEquals(View.GONE, both.getChildAt(0).findViewById(R.id.place).getVisibility());
 
         // Done: it leaves the reminder and the widget at once, and the server is told.
         new DoneReceiver().onReceive(context, new Intent().putExtra("task", 1L));
@@ -350,6 +357,18 @@ public final class RefreshTest {
         new DoneReceiver().onReceive(context, new Intent().putExtra("task", 2L));
         assertNull(shown(Notifications.REMINDER));
         assertEquals("2 things to get", title(shown(Notifications.REMINDER_GET)));
+    }
+
+    @Test
+    public void aPlaceKeepsItsShapeAndColor() throws Exception {
+        RefreshWorker.refresh(context, new FakeApi(FOOD, TASKS), MORNING);
+        Outstanding saved = new Store(context).outstanding();
+        assertEquals(R.drawable.place_cabin, saved.placeIcon("Lake house"));
+        assertEquals(0xFF4C8DFF, saved.placeColor("Lake house"));
+        // A place without a look, or a shape from a newer version, is a green house.
+        assertEquals(R.drawable.place_home, saved.placeIcon("Home"));
+        assertEquals(0xFF5FA84A, saved.placeColor("Home"));
+        assertEquals(R.drawable.place_home, Places.icon("spaceship"));
     }
 
     @Test

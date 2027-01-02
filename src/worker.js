@@ -102,7 +102,7 @@ async function listItems(env, space) {
     env.DB.prepare('SELECT * FROM items WHERE space_id = ? ORDER BY name COLLATE NOCASE, id').bind(space.id),
     env.DB.prepare('SELECT * FROM lists WHERE space_id = ? ORDER BY id').bind(space.id),
   ]);
-  return json({ items: items.results.map((row) => view(space, row)), lists: lists.results.map((row) => view(space, row)), places: space.places, space: space.id });
+  return json({ items: items.results.map((row) => view(space, row)), lists: lists.results.map((row) => view(space, row)), places: space.places, looks: space.looks, space: space.id });
 }
 
 async function requireItem(env, space, id) {
@@ -280,7 +280,7 @@ function waitFor(due, zone, doneAt) {
 async function listTasks(env, space) {
   await bringBack(env, space);
   const { results } = await env.DB.prepare(`${TASKS} WHERE tasks.space_id = ? ORDER BY tasks.created_at, tasks.id`).bind(space.id).all();
-  return json({ tasks: results.map((row) => view(space, row)), places: space.places, space: space.id });
+  return json({ tasks: results.map((row) => view(space, row)), places: space.places, looks: space.looks, space: space.id });
 }
 
 async function requireTask(env, space, id) {
@@ -359,7 +359,7 @@ async function outstanding(env, space) {
       WHERE i.space_id = ? AND i.needed_at IS NOT NULL ORDER BY i.needed_at, i.id`).bind(space.id),
     env.DB.prepare('SELECT id, name, places, created_at, repeat_days, due_at, icon FROM tasks WHERE space_id = ? AND done_at IS NULL ORDER BY created_at, id').bind(space.id),
   ]);
-  return json({ count: food.results.length + tasks.results.length, places: space.places, food: food.results.map((row) => view(space, row)), tasks: tasks.results.map((row) => view(space, row)) });
+  return json({ count: food.results.length + tasks.results.length, places: space.places, looks: space.looks, food: food.results.map((row) => view(space, row)), tasks: tasks.results.map((row) => view(space, row)) });
 }
 
 // ---------- photos ----------

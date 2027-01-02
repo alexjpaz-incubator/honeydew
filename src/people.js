@@ -31,7 +31,7 @@ async function listPeople(env, me) {
   ]);
   return json({
     me: me.id,
-    space: { id: me.space.id, name: me.space.name, places: me.space.places, mine },
+    space: { id: me.space.id, name: me.space.name, places: me.space.places, looks: me.space.looks, mine },
     spaces: spaces.map((s) => ({ id: s.id, name: s.name, mine: s.owner_id === me.id })),
     people: people.map((p) => ({ ...p, notified: !!p.notified, owner: p.id === me.space.owner_id })),
     invites: mine ? invites.map((i) => ({ ...i, own: !!i.own })) : [],

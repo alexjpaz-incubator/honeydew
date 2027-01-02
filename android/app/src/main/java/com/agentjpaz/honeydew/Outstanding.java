@@ -27,9 +27,25 @@ final class Outstanding {
     /** The places of this Honeydew, for a widget to choose from. */
     final List<String> places;
 
-    private Outstanding(List<Item> items, List<String> places) {
+    /** How each place is drawn: its name to { icon, color }, as the server names them. Empty from an older save. */
+    final JSONObject looks;
+
+    private Outstanding(List<Item> items, List<String> places, JSONObject looks) {
         this.items = items;
         this.places = places;
+        this.looks = looks == null ? new JSONObject() : looks;
+    }
+
+    /** The drawable of a place's shape. */
+    int placeIcon(String place) {
+        JSONObject look = looks.optJSONObject(place);
+        return Places.icon(look == null ? "" : look.optString("icon"));
+    }
+
+    /** A place's color. */
+    int placeColor(String place) {
+        JSONObject look = looks.optJSONObject(place);
+        return Places.color(look == null ? "" : look.optString("color"));
     }
 
     /** From the answer of /api/outstanding. */
@@ -38,7 +54,7 @@ final class Outstanding {
         List<Item> items = new ArrayList<>();
         add(items, lists.getJSONArray("tasks"), false);
         add(items, lists.getJSONArray("food"), true);
-        return new Outstanding(items, strings(lists.optJSONArray("places")));
+        return new Outstanding(items, strings(lists.optJSONArray("places")), lists.optJSONObject("looks"));
     }
 
     private static List<String> strings(JSONArray list) throws JSONException {
@@ -76,20 +92,20 @@ final class Outstanding {
     Outstanding withoutTask(long id) {
         List<Item> list = new ArrayList<>();
         for (Item item : items) if (item.food || item.id != id) list.add(item);
-        return new Outstanding(list, places);
+        return new Outstanding(list, places, looks);
     }
 
     String save() {
         try {
             JSONArray list = new JSONArray();
             for (Item item : items) list.put(new JSONArray(List.of(item.food, item.name, item.place, item.icon, item.id)));
-            return new JSONObject().put("items", list).put("places", new JSONArray(places)).toString();
+            return new JSONObject().put("items", list).put("places", new JSONArray(places)).put("looks", looks).toString();
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
     }
 
-    /** Also reads what older versions saved: a bare list, without icons, ids or places. */
+    /** Also reads what older versions saved: a bare list, without icons, ids or places, and one without looks. */
     static Outstanding restore(String saved) throws JSONException {
         boolean old = saved.startsWith("[");
         JSONObject whole = old ? null : new JSONObject(saved);
@@ -99,6 +115,6 @@ final class Outstanding {
             JSONArray item = list.getJSONArray(i);
             items.add(new Item(item.getBoolean(0), item.getString(1), item.getString(2), item.optString(3, ""), item.optLong(4, 0)));
         }
-        return new Outstanding(items, old ? new ArrayList<>() : strings(whole.getJSONArray("places")));
+        return new Outstanding(items, old ? new ArrayList<>() : strings(whole.getJSONArray("places")), old ? null : whole.optJSONObject("looks"));
     }
 }

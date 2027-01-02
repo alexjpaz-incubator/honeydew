@@ -10,6 +10,7 @@ import { AREAS, KINDS, healthPage, healthTasks, localDay } from './health.js';
 import { dashboard } from './home.js';
 import { openInvite } from './join.js';
 import { canNudge, inSettings, nudge, openSpace, startPeople } from './people.js';
+import { placeIco } from './places.js';
 import { APP_FILE, appState, stayFresh } from './updates.js';
 import { api, downscale, esc, ico, showSpace, toast } from './util.js';
 
@@ -20,6 +21,7 @@ const NAMING_EDGE = 768; // long edge of the copy sent for a name suggestion; th
 let items = [];
 let tasks = [];
 let places = [];
+let looks = {}; // { place: { icon, color } }: how each place is drawn
 let lists = []; // { id, name, places, tags }
 let filter = ''; // a place, on the To get and Tasks views
 let group = ''; // a tag, on the Items and Lists views
@@ -53,13 +55,14 @@ const photo = (i) => (arriving.has(i.id)
   ? `<img class="photo" src="/photos/${esc(i.photo)}" alt="" loading="lazy">`
   : `<span class="photo" aria-hidden="true">${esc([...i.name][0].toUpperCase())}</span>`);
 
-const chip = (label, on, data, icon) => `<button type="button" class="chip" aria-pressed="${on}" ${data}>${icon ? ico(icon) : ''}${esc(label)}</button>`;
+const chip = (label, on, data, icon) => `<button type="button" class="chip" aria-pressed="${on}" ${data}>${icon ? (icon.startsWith('<') ? icon : ico(icon)) : ''}${esc(label)}</button>`;
+const placeMark = (p) => placeIco(looks, p);
 
 // Every way to answer "where", for one tap: each place, all of them, and none.
 function placeChips(on) {
   const all = places.length > 1 && on.length === places.length;
   return [
-    ...places.map((p) => chip(p, !all && on.includes(p), `data-places="${esc(p)}"`)),
+    ...places.map((p) => chip(p, !all && on.includes(p), `data-places="${esc(p)}"`, placeMark(p))),
     ...(places.length > 1 ? [chip(places.length === 2 ? 'Both' : 'All', all, 'data-places="*"')] : []),
     chip('Any place', !on.length, 'data-places=""'),
   ].join('');
@@ -71,7 +74,7 @@ const tappedPlaces = (e) => {
 };
 
 const part = (icon, text) => `<span class="part">${icon ? ico(icon) : ''}${esc(text)}</span>`;
-const whereParts = (x) => (x.places.length ? part('pin', x.places.join(', ')) : places.length ? part('', 'Any place') : '');
+const whereParts = (x) => (x.places.length ? x.places.map((p) => `<span class="part">${placeMark(p)}${esc(p)}</span>`).join('') : places.length ? part('', 'Any place') : '');
 const tagParts = (x) => (x.tags.length ? part('tag', x.tags.join(', ')) : '');
 
 
@@ -187,7 +190,7 @@ function redraw() {
   document.body.classList.toggle('in-home', now === 'home');
   $('home').hidden = now !== 'home';
   $('home-open').toggleAttribute('aria-current', now === 'home');
-  if (now === 'home') $('home').innerHTML = `<h2>${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}</h2>${dashboard({ items, lists, tasks, places, listOf, scores: scores(), health: healthTasks(tasks) })}`;
+  if (now === 'home') $('home').innerHTML = `<h2>${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}</h2>${dashboard({ items, lists, tasks, places, looks, listOf, scores: scores(), health: healthTasks(tasks) })}`;
   // The Health page: refills and appointments.
   document.body.classList.toggle('in-health', now === 'health');
   $('health').hidden = now !== 'health';
@@ -201,7 +204,7 @@ function redraw() {
   if (!places.includes(filter)) filter = '';
   $('filters').hidden = !places.length || now === 'all' || !(now === 'list' ? items.filter(onList) : tasks).length;
   $('filters').innerHTML = [['Everything', ''], ...places.map((p) => [p, p])]
-    .map(([label, p]) => chip(label, filter === p, `data-filter="${esc(p)}"`, p && 'pin')).join('');
+    .map(([label, p]) => chip(label, filter === p, `data-filter="${esc(p)}"`, p && placeMark(p))).join('');
   const groups = allTags(now === 'all' ? items : undefined);
   group = groups.find((c) => same(c, group)) ?? ''; // nothing here may have it any more
   $('new-list').hidden = now !== 'list' || !!selected || !lists.length;
@@ -304,7 +307,7 @@ async function load() {
   try {
     const [food, todo, game] = await Promise.all([api('/api/items'), api('/api/tasks'), loadGame()]);
     if (waiting) return; // a tap is newer than these answers
-    ({ items, lists, places } = food);
+    ({ items, lists, places, looks = {} } = food);
     showSpace(food.space);
     ({ tasks } = todo);
     takeGame(game);

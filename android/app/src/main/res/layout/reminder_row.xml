@@ -24,11 +24,11 @@
         android:maxLines="1"
         android:textAppearance="@android:style/TextAppearance.Material.Notification" />
 
-    <TextView
-        android:id="@+id/place"
+    <!-- A reminder_place for each of its places. -->
+    <LinearLayout
+        android:id="@+id/places"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:maxLines="1"
-        android:textAppearance="@android:style/TextAppearance.Material.Notification.Info" />
+        android:orientation="horizontal" />
 </LinearLayout>

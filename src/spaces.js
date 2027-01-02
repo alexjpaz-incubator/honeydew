@@ -1,6 +1,7 @@
 // Whose Honeydew a request is about. A space is one household's; people see only the spaces they are in.
 import { Buffer } from 'node:buffer';
 import { HttpError, body, cleanName, json } from './http.js';
+import { PLACE_COLORS, PLACE_ICONS, looksOf } from './places.js';
 
 const MAX_PEOPLE = 30; // in a space, with invites
 const LINK_DAYS = 7;
@@ -9,10 +10,11 @@ const MAX_PLACES = 20;
 
 const NOT_INVITED = (email) => new HttpError(403, `${email} isn't invited to Honeydew yet. If someone sent you an invite link, open that. If not, ask them for one.`);
 
-// The person with this address and the space they are looking at: { id, name, email, space: { id, name, places, owner_id } }.
+// The person with this address and the space they are looking at: { id, name, email, space: { id, name, places, looks, owner_id } }.
+// looks says how each place is drawn: { place: { icon, color } }.
 // Every query about items, lists and tasks takes its space from here. wanted: the space that the page shows, if it said.
 export async function enter(env, email, wanted) {
-  const find = () => env.DB.prepare(`SELECT p.id, p.name, p.email, s.id AS space_id, s.name AS space_name, s.places, s.owner_id
+  const find = () => env.DB.prepare(`SELECT p.id, p.name, p.email, s.id AS space_id, s.name AS space_name, s.places, s.place_looks, s.owner_id
     FROM people p JOIN members m ON m.person_id = p.id JOIN spaces s ON s.id = m.space_id
     WHERE p.email = ?1 AND s.id = coalesce(?2, p.space_id)`).bind(email, wanted ?? null).first();
   let row = await find();
@@ -23,7 +25,7 @@ export async function enter(env, email, wanted) {
   }
   return {
     id: row.id, name: row.name, email: row.email,
-    space: { id: row.space_id, name: row.space_name, places: JSON.parse(row.places), owner_id: row.owner_id },
+    space: { id: row.space_id, name: row.space_name, places: JSON.parse(row.places), looks: looksOf(JSON.parse(row.places), JSON.parse(row.place_looks)), owner_id: row.owner_id },
   };
 }
 
@@ -123,16 +125,24 @@ async function change(request, env, me) {
   return json({ id: Number(id) });
 }
 
-// Either of { name, places }. Items and tasks with a place that is removed stay, without it.
+// Any of { name, places, looks }. Items and tasks with a place that is removed stay, without it. looks gives some
+// places a shape and a color: { Home: { icon: 'cabin', color: 'blue' } }. A place that is left out keeps its look.
 async function editSpace(request, env, me) {
   ownerOnly(me);
-  const { name, places } = await body(request);
+  const { name, places, looks = {} } = await body(request);
   if (places !== undefined && (!Array.isArray(places) || places.some((p) => typeof p !== 'string'))) throw new HttpError(400, 'places must be a list of names');
   const names = (places ?? me.space.places).map((p) => p.trim().replace(/\s+/g, ' ').slice(0, 40)).filter(Boolean);
   const unique = names.filter((n, i) => names.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i);
   if (unique.length > MAX_PLACES) throw new HttpError(400, `At most ${MAX_PLACES} places`);
-  await env.DB.prepare('UPDATE spaces SET name = ?, places = ? WHERE id = ?')
-    .bind(name === undefined ? me.space.name : cleanName(name).slice(0, 40), JSON.stringify(unique), me.space.id).run();
+  if (!looks || typeof looks !== 'object' || Array.isArray(looks)) throw new HttpError(400, 'looks must be an object');
+  for (const [place, look] of Object.entries(looks)) {
+    if (!unique.includes(place)) throw new HttpError(400, 'Unknown place');
+    if (!PLACE_ICONS.includes(look?.icon) || !PLACE_COLORS.includes(look?.color)) throw new HttpError(400, 'Unknown icon or color');
+  }
+  // Saved whole, so a place keeps the color it shows now when another place is removed.
+  const drawn = looksOf(unique, { ...me.space.looks, ...looks });
+  await env.DB.prepare('UPDATE spaces SET name = ?, places = ?, place_looks = ? WHERE id = ?')
+    .bind(name === undefined ? me.space.name : cleanName(name).slice(0, 40), JSON.stringify(unique), JSON.stringify(drawn), me.space.id).run();
   return json({ ok: true });
 }
 

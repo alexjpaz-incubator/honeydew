@@ -1,6 +1,7 @@
 // The people who share a space: nudges, notifications on this phone, and the Settings pages.
 import { APP_FILE, appState } from './updates.js';
 import { fillGestures, summary } from './gestures.js';
+import { PLACE_COLORS, PLACE_ICONS, placeIco } from './places.js';
 import { api, esc, ico, showSpace, toast } from './util.js';
 
 const $ = (id) => document.getElementById(id);
@@ -145,6 +146,7 @@ function draw() {
   $('nudge-all').hidden = !others().length;
   $('invite-form').hidden = $('space-form').hidden = !space?.mine;
   $('space-theirs').hidden = !space || space.mine;
+  drawLooks();
   $('own-start').hidden = !space || spaces.some((s) => s.mine);
   const { text, button } = notifyState();
   $('notify-status').textContent = text;
@@ -199,7 +201,42 @@ function fill() {
   $('me-name').value = people.find((p) => p.id === me)?.name ?? '';
   $('space-name').value = space?.name ?? '';
   $('space-places').value = space?.places.join(', ') ?? '';
+  drawLooks();
 }
+
+// One line per place, showing its icon. Tapping it opens the shapes and colors right under it; each tap saves.
+let looking = ''; // the place whose shapes and colors are open
+function drawLooks() {
+  const box = $('space-looks');
+  box.hidden = !space?.mine || !space.places.length;
+  if (box.hidden) return;
+  if (!space.places.includes(looking)) looking = '';
+  box.innerHTML = `<h3>Icon for each place</h3>${space.places.map((p) => {
+    const open = p === looking;
+    const now = space.looks[p];
+    return `<button type="button" class="look" data-look="${esc(p)}" aria-expanded="${open}">${placeIco(space.looks, p)}${esc(p)}<span class="hint">${open ? 'Close' : 'Change'}</span></button>${open ? `<div class="look-pick">
+      <div class="grid">${Object.entries(PLACE_ICONS).map(([icon, label]) => `<button type="button" data-icon="${icon}" aria-pressed="${icon === now.icon}" aria-label="${label}" title="${label}">${placeIco({ x: { icon, color: now.color } }, 'x')}</button>`).join('')}</div>
+      <div class="grid">${Object.entries(PLACE_COLORS).map(([color, label]) => `<button type="button" class="pc-${color}" data-color="${color}" aria-pressed="${color === now.color}" aria-label="${label}" title="${label}"><span class="dot"></span></button>`).join('')}</div>
+    </div>` : ''}`;
+  }).join('')}`;
+}
+
+$('space-looks').addEventListener('click', async (e) => {
+  const line = e.target.closest('[data-look]');
+  if (line) {
+    looking = looking === line.dataset.look ? '' : line.dataset.look;
+    return drawLooks();
+  }
+  const pick = e.target.closest('[data-icon], [data-color]');
+  if (!pick) return;
+  const look = { ...space.looks[looking], ...pick.dataset };
+  space.looks = { ...space.looks, [looking]: look }; // shown at once
+  drawLooks();
+  if (await run(() => api('/api/space', { method: 'PUT', json: { looks: { [looking]: look } } }))) {
+    drawLooks();
+    await reload();
+  }
+});
 
 $('people-open').addEventListener('click', () => { location.hash = '#settings'; });
 addEventListener('hashchange', () => {

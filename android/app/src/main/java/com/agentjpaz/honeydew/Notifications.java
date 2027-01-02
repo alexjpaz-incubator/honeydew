@@ -57,27 +57,28 @@ final class Notifications {
                 && !today.equals(store.remindedOn());
         // Not counted while notifications are off, so it comes as soon as they are allowed.
         if (due && manager.areNotificationsEnabled()) store.setRemindedOn(today);
-        show(REMINDER, outstanding.only(false), due);
-        show(REMINDER_GET, outstanding.only(true), due);
+        show(REMINDER, outstanding, due);
+        show(REMINDER_GET, outstanding, due);
     }
 
     /** After a task was done from its reminder: what still shows follows the list, without a sound. */
     void update(Outstanding outstanding) {
-        show(REMINDER, outstanding.only(false), false);
-        show(REMINDER_GET, outstanding.only(true), false);
+        show(REMINDER, outstanding, false);
+        show(REMINDER_GET, outstanding, false);
     }
 
-    private void show(int id, List<Outstanding.Item> items, boolean due) {
+    private void show(int id, Outstanding outstanding, boolean due) {
+        List<Outstanding.Item> items = outstanding.only(id == REMINDER_GET);
         if (items.isEmpty()) {
             manager.cancel(id);
             return;
         }
         // Without this, yesterday's reminder would be replaced without a sound.
         if (due) manager.cancel(id);
-        if (due || isShowing(id)) manager.notify(id, reminder(id, items));
+        if (due || isShowing(id)) manager.notify(id, reminder(id, items, outstanding));
     }
 
-    private Notification reminder(int id, List<Outstanding.Item> items) {
+    private Notification reminder(int id, List<Outstanding.Item> items, Outstanding outstanding) {
         boolean tasks = id == REMINDER;
         int count = items.size();
         String title = context.getResources().getQuantityString(tasks ? R.plurals.tasks_left : R.plurals.to_get_left, count, count);
@@ -97,11 +98,11 @@ final class Notifications {
         int shown = count <= MAX_LINES ? count : MAX_LINES - 1;
         for (Outstanding.Item item : items.subList(0, shown)) {
             int badge = HoneydewWidget.badge(item.icon());
-            big.addView(R.id.rows, row(badge != 0 ? badge : tasks ? R.drawable.ic_todo : R.drawable.badge_cart, item.name(), item.place()));
+            big.addView(R.id.rows, row(badge != 0 ? badge : tasks ? R.drawable.ic_todo : R.drawable.badge_cart, item.name(), item.place(), outstanding));
         }
         if (count > shown) {
             int more = count - shown;
-            big.addView(R.id.rows, row(0, context.getResources().getQuantityString(R.plurals.more, more, more), ""));
+            big.addView(R.id.rows, row(0, context.getResources().getQuantityString(R.plurals.more, more, more), "", outstanding));
         }
 
         PendingIntent time = PendingIntent.getActivity(
@@ -125,13 +126,24 @@ final class Notifications {
         return builder.addAction(new Notification.Action.Builder(null, context.getString(R.string.reminder_time), time).build()).build();
     }
 
-    private RemoteViews row(int badge, String name, String place) {
+    /** {@code place} is the item's places with ", " between them, or empty. */
+    private RemoteViews row(int badge, String name, String place, Outstanding outstanding) {
         RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.reminder_row);
         row.setTextViewText(R.id.row, name);
-        row.setTextViewText(R.id.place, place);
-        row.setViewVisibility(R.id.place, place.isEmpty() ? View.GONE : View.VISIBLE);
         row.setViewVisibility(R.id.badge, badge == 0 ? View.INVISIBLE : View.VISIBLE);
         if (badge != 0) row.setImageViewResource(R.id.badge, badge);
+        row.removeAllViews(R.id.places);
+        // Each place as its icon in its color. One place has room for its name too.
+        String[] places = place.isEmpty() ? new String[0] : place.split(", ");
+        for (String at : places) {
+            RemoteViews mark = new RemoteViews(context.getPackageName(), R.layout.reminder_place);
+            mark.setImageViewResource(R.id.place_icon, outstanding.placeIcon(at));
+            mark.setInt(R.id.place_icon, "setColorFilter", outstanding.placeColor(at));
+            mark.setContentDescription(R.id.place_icon, at);
+            mark.setTextViewText(R.id.place, at);
+            mark.setViewVisibility(R.id.place, places.length == 1 ? View.VISIBLE : View.GONE);
+            row.addView(R.id.places, mark);
+        }
         return row;
     }
 
