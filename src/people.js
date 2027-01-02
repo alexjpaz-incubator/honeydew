@@ -1,4 +1,5 @@
 // The people who share a space, and the notifications they send each other.
+import { log } from './activity.js';
 import { nameFor } from './names.js';
 import { HttpError, body, cleanName, json } from './http.js';
 import { send, vapid } from './push.js';
@@ -102,6 +103,8 @@ async function unsubscribe(request, env, me) {
 export async function tellOthers(env, me, origin, { hash, ...rest }, urgency, only = null) {
   // Opens the space it is about, whichever one they were looking at.
   const message = { ...rest, url: `/?space=${me.space.id}${hash}` };
+  // The same words go in the log behind the bell, without the sender's name: each reader has their own name for them.
+  if (rest.title) await log(env, me, { verb: rest.title.startsWith(`${me.name} `) ? rest.title.slice(me.name.length + 1) : rest.title, what: rest.body, hash, only });
   // name: what the sender calls them, for the sender's answer. calls_me: what they call the sender, for the message.
   const { results } = await env.DB.prepare(`SELECT people.id, ${nameFor(me.id)} AS name, endpoint, p256dh, auth,
       (SELECT name FROM nicknames WHERE owner_id = people.id AND person_id = ?2) AS calls_me FROM people

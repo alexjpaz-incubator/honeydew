@@ -268,11 +268,12 @@
   <header>
     <h1><a id="home-open" href="#home" aria-label="Honeydew: dashboard"><img src="/icons/melon.svg" alt="" width="32" height="25"><span>Honeydew</span></a></h1>
     <nav aria-label="Views">
-      <a href="#all" data-view="all"><svg class="ico" aria-hidden="true"><use href="#i-items"/></svg>Items</a>
-      <a href="#list" data-view="list"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Lists <span class="count" id="food-count" hidden></span></a>
-      <a href="#tasks" data-view="tasks"><svg class="ico" aria-hidden="true"><use href="#i-tasks"/></svg>Tasks <span class="count" id="task-count" hidden></span></a>
+      <a href="#all" data-view="all"><svg class="ico" aria-hidden="true"><use href="#i-items"/></svg><span class="lbl">Items</span></a>
+      <a href="#list" data-view="list"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span class="lbl">Lists</span> <span class="count" id="food-count" hidden></span></a>
+      <a href="#tasks" data-view="tasks"><svg class="ico" aria-hidden="true"><use href="#i-tasks"/></svg><span class="lbl">Tasks</span> <span class="count" id="task-count" hidden></span></a>
       <a href="#health" data-view="health" class="small" aria-label="Health: refills and appointments"><svg class="ico" aria-hidden="true"><use href="#i-badge-doctor"/></svg><span class="wide">Health</span> <span class="count" id="health-count" hidden></span></a>
     </nav>
+    <a id="bell" href="#activity" aria-label="Activity: what happened, and notifications"><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg><span class="dot" id="bell-dot" hidden></span></a>
     <button type="button" id="people-open" aria-label="Settings: people, notifications and the rest"><svg class="ico" aria-hidden="true"><use href="#i-people"/></svg></button>
   </header>
   <div id="offline" class="banner" hidden>You're offline. You can look, but changes won't save.</div>
@@ -353,7 +354,7 @@
     </section>
 
     <section data-page="google" data-title="Google Tasks" hidden>
-      <p class="hint">Your tasks and a list called Honeydew in Google Tasks stay the same, both ways. Tick one off in either place. Tasks with a day also show in Google Calendar, and appointments found in your calendar are offered on the Health page.</p>
+      <p class="hint">Your tasks and a list called Honeydew in Google Tasks stay the same, both ways. Tick one off in either place. Tasks with a day also show in Google Calendar, and appointments found in your calendar can be added on the <a href="#calendar">Calendar page</a>.</p>
       <div id="google-body"></div>
     </section>
 
@@ -368,6 +369,12 @@
 
   <!-- Refills and appointments, at "#health" (health.js). -->
   <div id="health" hidden></div>
+
+  <!-- Appointments from their Google Calendar, at "#calendar" (calendar.js). -->
+  <div id="calendar" class="page" hidden></div>
+
+  <!-- What happened and the notifications that were sent, behind the bell at "#activity" (activity.js). -->
+  <div id="activity" class="page" hidden></div>
 
   <!-- What a swipe will do, drawn behind the row being swiped (gestures.js). -->
   <div id="swipe-hint" hidden></div>

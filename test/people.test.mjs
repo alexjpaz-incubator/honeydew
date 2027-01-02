@@ -158,3 +158,36 @@ test('a nickname is seen only by the one who gave it', async () => {
 
   assert.deepEqual((await ann(`/api/people/${bobby.id}/nickname`, 'PUT', { name: '' })).data.people.map((p) => p.name), ['Annie', 'bob']);
 });
+
+test('the log behind the bell says who did what, in the reader\'s words', async () => {
+  const log = async (who) => (await who('/api/activity')).data.activity;
+  const from = (await log(ann))[0]?.id ?? 0;
+  const news = async (who) => (await log(who)).filter((l) => l.id > from && !l.verb.startsWith('added')).map((l) => [l.mine ? 'You' : l.who, l.verb, l.what]).reverse();
+  const people = (await ann('/api/people')).data.people;
+  const bobId = people.find((p) => p.email === 'bob@example.com').id;
+  await ann(`/api/people/${bobId}/nickname`, 'PUT', { name: 'Bo' });
+
+  const { data: { task } } = await bob('/api/tasks', 'POST', { name: 'Water the plants' });
+  await bob(`/api/tasks/${task.id}`, 'PUT', { done: true });
+  const { data: { item } } = await bob('/api/items', 'POST', { name: 'Oat milk' });
+  const list = (await bob('/api/items')).data.lists[0].id;
+  await bob(`/api/items/${item.id}/need`, 'PUT', { needed: true, list_id: list, quiet: true });
+  await new Promise((r) => setTimeout(r, 1100));
+  await bob(`/api/items/${item.id}/need`, 'PUT', { needed: false });
+  assert.deepEqual(await news(ann), [['Bo', 'did', 'Water the plants'], ['Bo', 'ticked off', 'Oat milk']]);
+  assert.deepEqual(await news(bob), [['You', 'did', 'Water the plants'], ['You', 'ticked off', 'Oat milk']]);
+
+  // An undo takes the line away again.
+  await bob(`/api/tasks/${task.id}`, 'PUT', { done: false, undo: true });
+  await bob(`/api/items/${item.id}/need`, 'PUT', { needed: true, list_id: list, quiet: true });
+  assert.deepEqual(await news(ann), []);
+
+  // A nudge is a line too, whether or not a phone got it.
+  await ann('/api/nudge', 'POST', { task: task.id });
+  assert.deepEqual(await news(bob), [[(await log(bob))[0].who, 'nudged you', 'Water the plants']]);
+  assert.deepEqual(await news(ann), [['You', 'nudged the others', 'Water the plants']]);
+  assert.equal((await nobody('/api/activity')).status, 403);
+  assert.ok((await log(ann)).some((l) => l.verb === 'added a task'), 'what was told to the others is in the log');
+  pushes.splice(0);
+  await ann(`/api/people/${bobId}/nickname`, 'PUT', { name: '' });
+});

@@ -194,6 +194,14 @@ test('appointments in the calendar are offered for the Health page, once', async
   assert.deepEqual([visit.area, visit.icon, !!visit.done_at], ['medical', 'doctor', true]);
   assert.equal(new Date(Date.parse(visit.due_at) - 5 * 3600e3).toISOString().slice(0, 10), day(12));
 
+  // The Calendar page manages them: what was added, what was left out, and back again.
+  const page = async () => (await ann('/api/google/calendar')).data;
+  assert.deepEqual((({ connected, added, skipped }) => [connected, added.map((a) => [a.event, a.task]), skipped.map((a) => a.event)])(await page()), [true, [['e1', visit.id]], ['e4']]);
+  assert.equal((await ann('/api/google/calendar', 'POST', { event: 'e4', again: true })).status, 200);
+  assert.deepEqual((await found()).map((a) => a.event), ['e4', 'e2']);
+  assert.deepEqual((await page()).skipped, []);
+  assert.equal((await bob('/api/google/calendar')).data.connected, false);
+
   // The event moves in the calendar, and the appointment with it.
   await fetch(`${BASE}/api/test/google`, { method: 'POST', body: JSON.stringify({ events: [{ id: 'e1', summary: 'Return Patient Visit', start: at(15) }] }) });
   await found();

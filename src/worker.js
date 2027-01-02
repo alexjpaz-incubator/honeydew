@@ -5,6 +5,7 @@ import { WORTH, gameRoute } from './game.js';
 import { HttpError, body, cleanName, json } from './http.js';
 import { nameFor } from './names.js';
 import { peopleRoute, tellAdded } from './people.js';
+import { activityRoute, log, logged, unlogged } from './activity.js';
 import { googleRoute, syncSoon, syncSpace } from './google.js';
 import { bringBack, comesBack, knownZone, nextTime, startOf } from './repeat.js';
 import { creditOf, photosRoute } from './photos.js';
@@ -84,7 +85,7 @@ async function route(request, env, ctx, me) {
   if ((m = path.match(/^\/photos\/([\w.-]+)$/)) && method === 'GET') return servePhoto(env, space, m[1]);
 
   const other = await spacesRoute(request, env, me, path) ?? await peopleRoute(request, env, me, path) ?? await photosRoute(request, env, me, path)
-    ?? await gameRoute(request, env, ctx, me, path) ?? await googleRoute(request, env, ctx, me, path);
+    ?? await gameRoute(request, env, ctx, me, path) ?? await googleRoute(request, env, ctx, me, path) ?? await activityRoute(request, env, me, path);
   if (other) return other;
 
   throw new HttpError(404, 'Not found');
@@ -146,6 +147,9 @@ async function setNeed(request, env, ctx, me, id) {
       needed_at = CASE WHEN ?3 THEN coalesce(needed_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) END WHERE id = ?1 RETURNING *`)
     .bind(id, listId === null ? '[]' : where, needed ? 1 : 0, listId).first();
   if (needed && !old.needed_at && !quiet) tellAdded(request, env, ctx, me, 'items', [id]);
+  // For the log behind the bell. Putting it back within a minute is an undo, and takes the line away again.
+  if (!needed && old.needed_at) await log(env, me, { verb: 'ticked off', what: old.name, hash: '#list', ref: `item-${id}` });
+  if (needed && !old.needed_at) await env.DB.batch([unlogged(env, space, 'ticked off', [`item-${id}`], new Date(Date.now() - 60_000).toISOString())]).catch(() => {});
   return json({ item: view(space, item) });
 }
 
@@ -166,11 +170,16 @@ async function setItems(request, env, ctx, me) {
   });
   const wanted = JSON.stringify(rows.filter((r) => r.needed).map((r) => r.id));
   const { results: fresh } = await env.DB.prepare('SELECT id FROM items WHERE space_id = ? AND needed_at IS NULL AND id IN (SELECT value FROM json_each(?))').bind(space.id, wanted).all();
+  const { results: off } = await env.DB.prepare('SELECT id, name FROM items WHERE space_id = ? AND needed_at IS NOT NULL AND id IN (SELECT value FROM json_each(?)) ORDER BY id')
+    .bind(space.id, JSON.stringify(rows.filter((r) => !r.needed).map((r) => r.id))).all();
   await env.DB.prepare(`UPDATE items SET
       needed_at = CASE WHEN json_extract(r.value, '$.needed') THEN coalesce(needed_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) END,
       list_id = json_extract(r.value, '$.list_id'), places = json_extract(r.value, '$.places'), tags = json_extract(r.value, '$.tags')
       FROM json_each(?) r WHERE items.id = json_extract(r.value, '$.id') AND items.space_id = ?`).bind(JSON.stringify(rows), space.id).run();
   if (fresh.length && !quiet) tellAdded(request, env, ctx, me, 'items', fresh.map((i) => i.id));
+  // For the log behind the bell: one line however many, and an undo within a minute takes it away.
+  if (off.length) await log(env, me, { verb: 'ticked off', what: off[0].name + (off.length > 1 ? ` and ${off.length - 1} more` : ''), hash: '#list', ref: `item-${off[0].id}` });
+  if (fresh.length) await env.DB.batch([unlogged(env, space, 'ticked off', fresh.map((i) => `item-${i.id}`), new Date(Date.now() - 60_000).toISOString())]).catch(() => {});
   return json({ ok: true });
 }
 
@@ -357,8 +366,10 @@ async function updateTask(request, env, me, id) {
       SELECT ?1, id, ?3, ?4, CASE WHEN (SELECT game FROM spaces WHERE id = ?1)
         AND NOT EXISTS (SELECT 1 FROM completions WHERE task_id = ?2 AND points > 0 AND done_at >= ?5) THEN points ELSE 0 END FROM tasks WHERE id = ?2`)
       .bind(space.id, id, me.id, doneAt, comesBack(doneAt, 0, where ?? 'UTC')));
+    changes.push(...logged(env, me, { verb: 'did', what: old.name, hash: old.area ? '#health' : '#tasks', ref: `task-${id}` }));
   } else if (!isDone && wasDone && (undo || !(old.repeat_days || old.repeat_months))) {
     changes.push(env.DB.prepare('DELETE FROM completions WHERE task_id = ? AND done_at = ?').bind(id, old.done_at));
+    changes.push(unlogged(env, space, 'did', [`task-${id}`], old.done_at));
   }
   await env.DB.batch(changes);
   return json({ task: view(space, await requireTask(env, space, id)) });

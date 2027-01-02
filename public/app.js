@@ -6,6 +6,8 @@ import { startBatch } from './batch.js';
 import { findPhoto } from './finder.js';
 import { drawGame, loadGame, openRewards, playing, scores, startGame, takeGame, worthChips, worthPart } from './game.js';
 import { ACTIONS, gestures, swipeRows, swipesRow } from './gestures.js';
+import { activityPage, loadActivity, unread } from './activity.js';
+import { calendarPage, calendarTap as calendarPageTap, foundCount, lookInCalendar } from './calendar.js';
 import { AREAS, KINDS, healthPage, healthTasks, localDay } from './health.js';
 import { calendarTap, dashboard } from './home.js';
 import { openInvite } from './join.js';
@@ -27,7 +29,7 @@ let filter = ''; // a place, on the To get and Tasks views
 let group = ''; // a tag, on the Items and Lists views
 let selected = null; // a Set of item ids while selecting several
 
-const view = () => ({ '#list': 'list', '#tasks': 'tasks', '#home': 'home', '#health': 'health' })[location.hash] ?? (inSettings() ? 'settings' : 'all');
+const view = () => ({ '#list': 'list', '#tasks': 'tasks', '#home': 'home', '#health': 'health', '#calendar': 'calendar', '#activity': 'activity' })[location.hash] ?? (inSettings() ? 'settings' : 'all');
 const find = (id) => items.find((i) => i.id === Number(id));
 const findTask = (id) => tasks.find((t) => t.id === Number(id));
 const keepTask = (task) => { tasks = tasks.map((t) => (t.id === task.id ? task : t)); };
@@ -197,7 +199,16 @@ function redraw() {
   // The Health page: refills and appointments.
   document.body.classList.toggle('in-health', now === 'health');
   $('health').hidden = now !== 'health';
-  if (now === 'health' && !$('health').contains(document.activeElement?.matches?.('input') ? document.activeElement : null)) $('health').innerHTML = healthPage(tasks, lookInCalendar());
+  if (now === 'health' || now === 'calendar') lookInCalendar(draw);
+  if (now === 'health') $('health').innerHTML = healthPage(tasks, foundCount());
+  // The Calendar page, opened from Health, and the log behind the bell.
+  document.body.classList.toggle('in-page', now === 'calendar' || now === 'activity');
+  $('calendar').hidden = now !== 'calendar';
+  if (now === 'calendar') $('calendar').innerHTML = calendarPage();
+  $('activity').hidden = now !== 'activity';
+  $('bell').toggleAttribute('aria-current', now === 'activity');
+  if (now === 'activity') $('activity').innerHTML = activityPage();
+  $('bell-dot').hidden = !unread();
   $('add-photo').toggleAttribute('hidden', now === 'tasks');
   $('add-plus').toggleAttribute('hidden', now !== 'tasks');
   $('add').ariaLabel = $('add').title = now === 'tasks' ? 'Add task' : 'Add item';
@@ -309,6 +320,7 @@ async function reload() {
 async function load() {
   try {
     const [food, todo, game] = await Promise.all([api('/api/items'), api('/api/tasks'), loadGame()]);
+    await loadActivity(food.space);
     if (waiting) return; // a tap is newer than these answers
     ({ items, lists, places, looks = {} } = food);
     showSpace(food.space);
@@ -383,30 +395,10 @@ $('home').addEventListener('click', (e) => {
   if (calendarTap(e)) draw();
 });
 
-// Appointments in their Google Calendar that could go on the Health page. Asked for when the page is shown, at most
-// every few minutes; the page is drawn again when the answer is in. Without Google connected there are none.
-let found = [];
-let lookedAt = 0;
-function lookInCalendar() {
-  if (Date.now() - lookedAt > 3 * 60_000) {
-    lookedAt = Date.now();
-    api('/api/google/calendar').then((answer) => { found = answer.found ?? []; if (found.length) draw(); }).catch(() => {});
-  }
-  return found;
-}
+$('calendar').addEventListener('click', (e) => { calendarPageTap(e, ZONE, draw, load).catch((err) => { toast(err.message); draw(); }); });
 
-// On the Health page: take an appointment from the calendar, add one, mark it done, switch between 30 and 90 days,
-// or move its day.
+// On the Health page: add one, mark it done, or open it to change it.
 $('health').addEventListener('click', (e) => {
-  const offer = e.target.closest('[data-take], [data-skip]');
-  if (offer) {
-    const event = offer.dataset.take ?? offer.dataset.skip;
-    const json = offer.dataset.take ? { event, area: offer.dataset.area, zone: ZONE } : { event, skip: true };
-    found = found.filter((a) => a.event !== event);
-    draw();
-    api('/api/google/calendar', { method: 'POST', json }).then(() => (offer.dataset.take ? load() : null)).catch((err) => { lookedAt = 0; toast(err.message); });
-    return;
-  }
   const add = e.target.closest('[data-add]')?.dataset.add;
   if (add) {
     const [area, kind] = add.split(':');
@@ -415,20 +407,9 @@ $('health').addEventListener('click', (e) => {
   }
   const id = e.target.closest('[data-id]')?.dataset.id;
   if (!id) return;
-  const rotation = Number(e.target.closest('[data-rotation]')?.dataset.rotation);
-  if (rotation) { changeTask(id, { repeat_days: rotation }); return; }
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act) doAct(act, id);
 });
-$('health').addEventListener('change', (e) => {
-  const id = e.target.closest('[data-id]')?.dataset.id;
-  if (id && e.target.matches('[data-day]') && e.target.value) changeTask(id, { due: e.target.value });
-});
-function changeTask(id, json) {
-  save(`/api/tasks/${id}`, { ...json, zone: ZONE });
-  saving.then(load);
-}
-
 $('filters').addEventListener('click', (e) => {
   const button = e.target.closest('[data-filter]');
   if (!button) return;
