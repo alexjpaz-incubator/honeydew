@@ -482,8 +482,16 @@
       <h3 id="task-badge-title"><svg class="ico" aria-hidden="true"><use href="#i-badge-star"/></svg>Badge<span id="task-badge-now"></span></h3>
       <input id="task-badge-find" type="search" placeholder="Find a badge: pill, car, money…" aria-label="Find a badge" autocomplete="off" enterkeyhint="search">
       <div id="task-badge" role="group" aria-labelledby="task-badge-title"></div>
-      <h3 id="task-again"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg>Repeats</h3>
-      <div id="task-repeat" class="chips" role="group" aria-labelledby="task-again"></div>
+      <div id="task-repeat" role="group" aria-labelledby="task-again">
+        <h3 id="task-again"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg>Repeats</h3>
+        <span class="every">every</span>
+        <input id="task-repeat-n" class="every" type="number" inputmode="numeric" min="1" max="365" aria-label="How many">
+        <select id="task-repeat-unit" aria-label="Repeats">
+          <option value="">Doesn't repeat</option>
+          <option value="days">days</option>
+          <option value="weeks">weeks</option>
+        </select>
+      </div>
       <p class="hint">It comes back this long after someone does it.</p>
       <label for="task-day">Comes up on (optional)</label>
       <input type="date" id="task-day">
