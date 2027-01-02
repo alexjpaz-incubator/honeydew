@@ -2,8 +2,9 @@
 import { animate, swipeTabs } from './motion.js';
 import { startBatch } from './batch.js';
 import { findPhoto } from './finder.js';
-import { drawGame, loadGame, openRewards, playing, startGame, takeGame, worthChips, worthPart } from './game.js';
+import { drawGame, loadGame, openRewards, playing, scores, startGame, takeGame, worthChips, worthPart } from './game.js';
 import { gestures, swipeRows, swipesRow } from './gestures.js';
+import { dashboard } from './home.js';
 import { openInvite } from './join.js';
 import { canNudge, inSettings, nudge, nudgeButton, openSpace, startPeople } from './people.js';
 import { APP_FILE, appState, stayFresh } from './updates.js';
@@ -21,7 +22,7 @@ let filter = ''; // a place, on the To get and Tasks views
 let group = ''; // a tag, on the Items and Lists views
 let selected = null; // a Set of item ids while selecting several
 
-const view = () => ({ '#list': 'list', '#tasks': 'tasks' })[location.hash] ?? (inSettings() ? 'settings' : 'all');
+const view = () => ({ '#list': 'list', '#tasks': 'tasks', '#home': 'home' })[location.hash] ?? (inSettings() ? 'settings' : 'all');
 const find = (id) => items.find((i) => i.id === Number(id));
 const findTask = (id) => tasks.find((t) => t.id === Number(id));
 const keepTask = (task) => { tasks = tasks.map((t) => (t.id === task.id ? task : t)); };
@@ -185,6 +186,11 @@ function redraw() {
     $(id).hidden = !n;
     $(id).textContent = n;
   }
+  // The dashboard, behind the melon, takes the place of the lists.
+  document.body.classList.toggle('in-home', now === 'home');
+  $('home').hidden = now !== 'home';
+  $('home-open').toggleAttribute('aria-current', now === 'home');
+  if (now === 'home') $('home').innerHTML = `<h2>${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}</h2>${dashboard({ items, lists, tasks, places, listOf, scores: scores() })}`;
   $('add-photo').toggleAttribute('hidden', now === 'tasks');
   $('add-plus').toggleAttribute('hidden', now !== 'tasks');
   $('add').ariaLabel = $('add').title = now === 'tasks' ? 'Add task' : 'Add item';
@@ -361,6 +367,9 @@ function doAct(act, id) {
     toast(left.length ? `Got ${item.name}. ${left.join(', ')} still needs it` : `Got ${item.name}`, () => setNeed(item.id, true, item.places, item.list_id, true));
   }
 }
+
+// A place on the dashboard opens the lists for that place.
+$('home').addEventListener('click', (e) => { const at = e.target.closest('[data-place]'); if (at) filter = at.dataset.place; });
 
 $('filters').addEventListener('click', (e) => {
   const button = e.target.closest('[data-filter]');

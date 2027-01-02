@@ -9,6 +9,7 @@ let recipient = 0; // who the reward being written is for
 let redraw = () => {};
 
 export const playing = () => game.on;
+export const scores = () => (game.on ? game.scores : []);
 const points = (n) => `${n} point${n === 1 ? '' : 's'}`;
 const nameOf = (id) => game.scores.find((p) => p.id === id)?.name ?? '';
 const mine = () => game.scores.find((p) => p.id === game.me)?.points ?? 0;

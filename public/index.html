@@ -57,7 +57,7 @@
     <symbol id="i-trophy" viewBox="0 0 24 24"><path fill="currentColor" d="M19 5h-2V3H7v2H5c-1.100 0-2 .9-2 2v1c0 2.550 1.920 4.630 4.390 4.940.63 1.500 1.980 2.630 3.610 2.960V19H7v2h10v-2h-4v-3.100c1.630-.33 2.980-1.460 3.610-2.960C19.080 12.630 21 10.550 21 8V7c0-1.100-.9-2-2-2zM5 8V7h2v3.820C5.840 10.400 5 9.300 5 8zm14 0c0 1.300-.84 2.400-2 2.820V7h2v1z"/></symbol>
   </svg>
   <header>
-    <h1><img src="/icons/melon.svg" alt="" width="32" height="25"><span>Honeydew</span></h1>
+    <h1><a id="home-open" href="#home" aria-label="Honeydew: dashboard"><img src="/icons/melon.svg" alt="" width="32" height="25"><span>Honeydew</span></a></h1>
     <nav aria-label="Views">
       <a href="#all" data-view="all"><svg class="ico" aria-hidden="true"><use href="#i-items"/></svg>Items</a>
       <a href="#list" data-view="list"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Lists <span class="count" id="food-count" hidden></span></a>
@@ -146,6 +146,9 @@
       <button type="button" class="btn primary" id="app-update" hidden></button>
     </section>
   </div>
+
+  <!-- The dashboard, opened by the melon at "#home" (home.js). -->
+  <div id="home" hidden></div>
 
   <!-- What a swipe will do, drawn behind the row being swiped (gestures.js). -->
   <div id="swipe-hint" hidden></div>
