@@ -7,6 +7,7 @@
 // Google has no way to tell us about a change, so a sync runs when tasks are read (at most once a minute) and right
 // after a task changes here. A free Worker may make 50 requests per run, so one sync changes at most MAX_WRITES
 // things at Google and leaves the rest for the next.
+import { knownCar } from './cars.js';
 import { withEmoji, withoutEmoji } from './emoji.js';
 import { HttpError, body, cleanName, json } from './http.js';
 import { bringBack, dayIn, knownZone, nextTime, startOf } from './repeat.js';
@@ -141,7 +142,10 @@ async function disconnect(request, env, me) {
 // What an event's name says it is. Dental is looked for first: "Dental appointment" is both.
 const DENTAL = /\b(dent\w*|orthodont\w*|hygienist|teeth|tooth|root canal|braces)\b/i;
 const MEDICAL = /\b(doctor|dr|md|physician|patient|clinic|medical|hospital|check-?up|physical|exam|appointment|appt|visit|follow-?up|consult\w*|therap\w*|derm\w*|cardio\w*|optom\w*|ophthal\w*|eye|vision|lab|labs|blood|x-?ray|mri|scan|vaccin\w*|shot|surgery|pediatric\w*|ob-?gyn|urolog\w*|neuro\w*|ortho\w*|chiro\w*|podiatr\w*|allerg\w*|ent)\b/i;
-export const areaOf = (title) => (DENTAL.test(title) ? 'dental' : MEDICAL.test(title) ? 'medical' : null);
+// A car is looked for before the rest: "Car inspection appointment" is a car's.
+const CAR = /\b(car|auto|vehicle|truck|suv|oil change|tires?|tyres?|brakes?|inspection|emissions|smog|mechanic|garage|dealership|alignment|tune-?up|mot|dmv|registration|detailing|car ?wash)\b/i;
+const HAIR = /\b(hair|haircut|barber|salon|stylist|trim|colou?r appointment)\b/i;
+export const areaOf = (title) => (HAIR.test(title) ? 'hair' : CAR.test(title) ? 'car' : DENTAL.test(title) ? 'dental' : MEDICAL.test(title) ? 'medical' : null);
 
 // The coming year's events on their main calendar that look like appointments: [{ event, title, day, area }], the
 // next one of each. A repeating event counts once. Ones already taken follow their event's day.
@@ -189,10 +193,10 @@ async function calendar(env, me) {
   };
 }
 
-// { event, area } makes the appointment on the Health page; { event, skip: true } stops offering it;
+// { event, area } makes the appointment on the Health page, with { car } for a car's; { event, skip: true } stops offering it;
 // { event, again: true } offers it again.
 async function takeAppointment(request, env, ctx, me) {
-  const { event, area, skip, again, zone } = await body(request);
+  const { event, area, car, skip, again, zone } = await body(request);
   if (again) {
     // Said no before: offer it again.
     await env.DB.prepare('DELETE FROM google_skipped WHERE person_id = ? AND event = ?').bind(me.id, String(event)).run();
@@ -204,11 +208,12 @@ async function takeAppointment(request, env, ctx, me) {
     await env.DB.prepare('INSERT OR IGNORE INTO google_skipped (person_id, event) VALUES (?, ?)').bind(me.id, event).run();
     return json({ ok: true });
   }
-  if (!['medical', 'dental'].includes(area)) throw new HttpError(400, 'area must be medical or dental');
+  if (!['medical', 'dental', 'car', 'hair'].includes(area)) throw new HttpError(400, 'area must be medical, dental, car or hair');
+  const carId = area === 'car' ? await knownCar(env, me.space, car) : null;
   const where = knownZone(zone) ?? 'UTC';
   const at = startOf(found.day, where);
-  await env.DB.prepare('INSERT INTO tasks (space_id, name, area, icon, done_at, due_at, zone, google_event) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(me.space.id, found.title, area, area === 'dental' ? 'tooth' : 'doctor', at > now() ? now() : null, at, where, event).run();
+  await env.DB.prepare('INSERT INTO tasks (space_id, name, area, car_id, icon, done_at, due_at, zone, google_event) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(me.space.id, found.title, area, carId, { dental: 'tooth', car: 'repair', hair: 'scissors' }[area] ?? 'doctor', at > now() ? now() : null, at, where, event).run();
   ctx.waitUntil(syncSpace(env, me.space.id, true));
   return json({ ok: true }, 201);
 }

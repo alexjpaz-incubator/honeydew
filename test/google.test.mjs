@@ -226,6 +226,17 @@ test('appointments in the calendar are offered for the Health page, once', async
   assert.deepEqual((await page()).skipped, []);
   assert.equal((await bob('/api/google/calendar')).data.connected, false);
 
+  // A car's appointment is offered too, and goes to the car that is picked.
+  await fetch(`${BASE}/api/test/google`, { method: 'POST', body: JSON.stringify({ events: [{ id: 'e6', summary: 'Oil change', start: at(7) }, { id: 'e7', summary: 'Haircut', start: at(9) }, { id: 'e1', summary: 'Return Patient Visit', start: at(12) }] }) });
+  assert.deepEqual((await found()).map((a) => [a.event, a.area]), [['e6', 'car'], ['e7', 'hair']]);
+  assert.equal((await ann('/api/google/calendar', 'POST', { event: 'e7', area: 'hair', zone })).status, 201);
+  assert.deepEqual((({ area, icon }) => [area, icon])(await task('Haircut')), ['hair', 'scissors']);
+  const car = (await ann('/api/cars', 'POST', { name: 'Blue hatchback' })).data.cars[0];
+  assert.equal((await ann('/api/google/calendar', 'POST', { event: 'e6', area: 'car', car: car.id, zone })).status, 201);
+  const oil = await task('Oil change');
+  assert.deepEqual([oil.area, oil.car_id, oil.icon], ['car', car.id, 'repair']);
+  await ann(`/api/cars/${car.id}`, 'DELETE');
+
   // The event moves in the calendar, and the appointment with it.
   await fetch(`${BASE}/api/test/google`, { method: 'POST', body: JSON.stringify({ events: [{ id: 'e1', summary: 'Return Patient Visit', start: at(15) }] }) });
   await found();
