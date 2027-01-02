@@ -457,3 +457,9 @@ dialog .chips:not(.badges) .chip { flex: none; white-space: nowrap; }
 .cal-grid .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .cal-grid .dots i.health { background: #e5544f; }
 #home .cal + .rows .none { margin: 0; padding: 10px; color: var(--muted); }
+
+/* ---------- nicknames on the People page ---------- */
+#people-list .icon-btn { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-left: auto; border: 0; border-radius: 10px; background: none; color: var(--accent); }
+#people-list .icon-btn + .btn { margin-left: 0; }
+#people-list form.row { flex: 1; display: flex; gap: 8px; }
+#people-list form.row input { flex: 1; min-width: 0; }

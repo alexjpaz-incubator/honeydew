@@ -1,4 +1,5 @@
 // The people who share a space, and the notifications they send each other.
+import { nameFor } from './names.js';
 import { HttpError, body, cleanName, json } from './http.js';
 import { send, vapid } from './push.js';
 import { bringBack } from './repeat.js';
@@ -13,6 +14,7 @@ export async function peopleRoute(request, env, me, path) {
   if (path === '/api/people' && method === 'GET') return listPeople(env, me);
   if (path === '/api/people/me' && method === 'PUT') return rename(request, env, me);
   if ((m = path.match(/^\/api\/people\/(\d+)$/)) && method === 'DELETE') return remove(env, me, Number(m[1]));
+  if ((m = path.match(/^\/api\/people\/(\d+)\/nickname$/)) && method === 'PUT') return nickname(request, env, me, Number(m[1]));
   if (path === '/api/push' && method === 'PUT') return subscribe(request, env, me);
   if (path === '/api/push' && method === 'DELETE') return unsubscribe(request, env, me);
   if (path === '/api/nudge' && method === 'POST') return nudge(request, env, me);
@@ -22,7 +24,8 @@ async function listPeople(env, me) {
   const mine = me.space.owner_id === me.id;
   const [[{ results: people }, { results: spaces }, { results: invites }], { publicKey }] = await Promise.all([
     env.DB.batch([
-      env.DB.prepare(`SELECT id, name, email, EXISTS (SELECT 1 FROM push_subscriptions WHERE person_id = people.id) AS notified
+      // name is what the one asking calls them; real is the name they gave themselves, when that differs.
+      env.DB.prepare(`SELECT id, ${nameFor(me.id)} AS name, name AS real, email, EXISTS (SELECT 1 FROM push_subscriptions WHERE person_id = people.id) AS notified
         FROM people JOIN members ON members.person_id = people.id WHERE members.space_id = ? ORDER BY id`).bind(me.space.id),
       env.DB.prepare('SELECT id, name, owner_id FROM spaces JOIN members ON space_id = id WHERE person_id = ? ORDER BY id').bind(me.id),
       invitesOf(env, me.space.id),
@@ -33,10 +36,25 @@ async function listPeople(env, me) {
     me: me.id,
     space: { id: me.space.id, name: me.space.name, places: me.space.places, looks: me.space.looks, mine },
     spaces: spaces.map((s) => ({ id: s.id, name: s.name, mine: s.owner_id === me.id })),
-    people: people.map((p) => ({ ...p, notified: !!p.notified, owner: p.id === me.space.owner_id })),
+    people: people.map(({ real, ...p }) => ({ ...p, ...(real !== p.name && { real }), notified: !!p.notified, owner: p.id === me.space.owner_id })),
     invites: mine ? invites.map((i) => ({ ...i, own: !!i.own })) : [],
     pushKey: publicKey,
   });
+}
+
+// { name } is what the one asking calls this person from now on, in every Honeydew they share. Empty takes it off.
+// Nobody else sees it, and it doesn't change what the person calls themselves.
+async function nickname(request, env, me, id) {
+  const { name } = await body(request);
+  if (name != null && typeof name !== 'string') throw new HttpError(400, 'name must be text');
+  if (id === me.id) throw new HttpError(400, 'Change your own name under Your name');
+  const there = await env.DB.prepare('SELECT 1 FROM members WHERE space_id = ? AND person_id = ?').bind(me.space.id, id).first();
+  if (!there) throw new HttpError(404, "They're not in this Honeydew");
+  const clean = (name ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  await (clean
+    ? env.DB.prepare('INSERT INTO nicknames (owner_id, person_id, name) VALUES (?1, ?2, ?3) ON CONFLICT (owner_id, person_id) DO UPDATE SET name = ?3').bind(me.id, id, clean)
+    : env.DB.prepare('DELETE FROM nicknames WHERE owner_id = ? AND person_id = ?').bind(me.id, id)).run();
+  return listPeople(env, me);
 }
 
 async function rename(request, env, me) {
@@ -84,7 +102,9 @@ async function unsubscribe(request, env, me) {
 export async function tellOthers(env, me, origin, { hash, ...rest }, urgency, only = null) {
   // Opens the space it is about, whichever one they were looking at.
   const message = { ...rest, url: `/?space=${me.space.id}${hash}` };
-  const { results } = await env.DB.prepare(`SELECT people.id, name, endpoint, p256dh, auth FROM people
+  // name: what the sender calls them, for the sender's answer. calls_me: what they call the sender, for the message.
+  const { results } = await env.DB.prepare(`SELECT people.id, ${nameFor(me.id)} AS name, endpoint, p256dh, auth,
+      (SELECT name FROM nicknames WHERE owner_id = people.id AND person_id = ?2) AS calls_me FROM people
     JOIN members ON members.person_id = people.id
     LEFT JOIN push_subscriptions ON push_subscriptions.person_id = people.id
     WHERE members.space_id = ?1 AND people.id <> ?2 AND (?3 IS NULL OR people.id = ?3) ORDER BY people.id`).bind(me.space.id, me.id, only).all();
@@ -93,7 +113,9 @@ export async function tellOthers(env, me, origin, { hash, ...rest }, urgency, on
     const keys = await vapid(env);
     await Promise.all(results.filter((r) => r.endpoint).map(async (r) => {
       try {
-        const status = await send(keys, r, JSON.stringify(message), { subject: origin, urgency });
+        // A title begins with the sender's name ("Sam nudged you"): each person reads their own name for the sender.
+        const named = r.calls_me && message.title?.startsWith(me.name) ? { ...message, title: r.calls_me + message.title.slice(me.name.length) } : message;
+        const status = await send(keys, r, JSON.stringify(named), { subject: origin, urgency });
         if (status >= 200 && status < 300) reached.add(r.id);
         else if (status === 404 || status === 410) await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(r.endpoint).run();
         else console.error(`Push service answered ${status}`);

@@ -132,3 +132,29 @@ test('names, dead subscriptions, turning off and removing someone', async () => 
   assert.equal((await bob('/api/items')).status, 403);
   await arrived(0);
 });
+
+test('a nickname is seen only by the one who gave it', async () => {
+  const names = async (who) => (await who('/api/people')).data.people.map((p) => [p.name, p.real]);
+  // Bob left earlier, so he is invited again.
+  const again = (await ann('/api/invites', 'POST', { label: 'Bob' })).data;
+  await bob(`/api/join/${again.token}`, 'POST');
+  const [annie, bobby] = (await ann('/api/people')).data.people;
+  assert.equal((await ann(`/api/people/${annie.id}/nickname`, 'PUT', { name: 'Me' })).status, 400);
+  assert.equal((await ann('/api/people/999/nickname', 'PUT', { name: 'Ghost' })).status, 404);
+  const named = await ann(`/api/people/${bobby.id}/nickname`, 'PUT', { name: '  The   Boss ' });
+  assert.deepEqual(named.data.people.map((p) => [p.name, p.real]), [['Annie', undefined], ['The Boss', 'bob']]);
+  assert.deepEqual(await names(bob), [['Annie', undefined], ['bob', undefined]], 'Bob sees nothing of it');
+
+  // It shows wherever his name does for her: who did a task, and the scores.
+  const { task } = (await ann('/api/tasks', 'POST', { name: 'Sweep the porch' })).data;
+  await bob(`/api/tasks/${task.id}`, 'PUT', { done: true });
+  const doneBy = async (who) => (await who('/api/tasks')).data.tasks.find((t) => t.id === task.id).last_done_by;
+  assert.deepEqual([await doneBy(ann), await doneBy(bob)], ['The Boss', 'bob']);
+  assert.ok((await ann('/api/game')).data.scores.some((p) => p.name === 'The Boss'));
+  assert.ok(!(await bob('/api/game')).data.scores.some((p) => p.name === 'The Boss'));
+  const { task: other } = (await ann('/api/tasks', 'POST', { name: 'Rake the leaves' })).data;
+  const told = (await ann('/api/nudge', 'POST', { task: other.id })).data;
+  assert.deepEqual([...told.sent, ...told.missed], ['The Boss']);
+
+  assert.deepEqual((await ann(`/api/people/${bobby.id}/nickname`, 'PUT', { name: '' })).data.people.map((p) => p.name), ['Annie', 'bob']);
+});
