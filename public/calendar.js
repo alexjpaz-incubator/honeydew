@@ -26,17 +26,19 @@ const day = (d) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { weekda
 const line = (a, buttons) => `<li><span class="text"><span class="name">${esc(a.title)}</span><span class="where">${esc(day(a.day))}</span></span>${buttons}</li>`;
 const part = (title, list, buttons, none) => `<h3>${title}</h3>${list.length ? `<ul class="rows">${list.map((a) => line(a, buttons(a))).join('')}</ul>` : `<p class="none">${none}</p>`}`;
 
-export function calendarPage() {
+// cars: [{ id, name }], each a place an appointment can go.
+export function calendarPage(cars = []) {
   const head = '<h2>Calendar</h2>';
   if (!asked) return `${head}<p class="none">Looking in your calendar…</p>`;
   if (!state.connected) return `${head}<p class="none">Google isn't connected yet. Appointments in your Google Calendar can be brought in once it is.</p><a class="btn primary" href="#settings/google">Connect Google</a>`;
   return `${head}
-    ${part('Found in your calendar', state.found, (a) => Object.entries(AREAS).map(([area, title]) => `<button type="button" class="btn ${area === a.area ? 'primary' : ''}" data-take="${esc(a.event)}" data-area="${area}" aria-label="Add ${esc(a.title)} to ${title}">${title}</button>`).join('')
+    ${part('Found in your calendar', state.found, (a) => [['medical', AREAS.medical, ''], ['dental', AREAS.dental, ''], ['hair', AREAS.hair, ''], ...(cars.length ? cars.map((c) => ['car', c.name, c.id]) : [['car', AREAS.car, '']])]
+      .map(([area, title, car], i, all) => `<button type="button" class="btn ${area === a.area && all.findIndex((x) => x[0] === area) === i ? 'primary' : ''}" data-take="${esc(a.event)}" data-area="${area}" data-car="${car}" aria-label="Add ${esc(a.title)} to ${esc(title)}">${esc(title)}</button>`).join('')
       + `<button type="button" class="btn" data-skip="${esc(a.event)}" aria-label="Don't add ${esc(a.title)}">No</button>`, 'Nothing new that looks like an appointment.')}
     ${part('On the Health page', state.added, (a) => `<button type="button" class="btn" data-drop="${a.task}" aria-label="Take ${esc(a.title)} off the Health page">Remove</button>`, 'None yet.')}
     ${state.skipped.length ? part('Left out', state.skipped, (a) => `<button type="button" class="btn" data-again="${esc(a.event)}" aria-label="Offer ${esc(a.title)} again">Offer again</button>`, '') : ''}
     <div class="row"><button type="button" class="btn" data-look>Look again</button><a class="btn" href="#settings/google">Google settings</a></div>
-    <p class="hint">Honeydew reads the coming year of your main Google Calendar and picks out what looks like a medical or dental appointment. One that you add follows its event when the day moves. Nothing is changed in your calendar.</p>`;
+    <p class="hint">Honeydew reads the coming year of your main Google Calendar and picks out what looks like a medical, dental, car or haircut appointment. One that you add follows its event when the day moves. Nothing is changed in your calendar.</p>`;
 }
 
 // A tap on the page. zone: the time zone for a new appointment. changed: tasks were added or removed.
@@ -45,9 +47,9 @@ export async function calendarTap(e, zone, draw, changed) {
   if (!b) return;
   if ('look' in b.dataset) { asked = false; draw(); lookInCalendar(draw, true); return; }
   b.disabled = true;
-  const { take, skip, again, drop, area } = b.dataset;
+  const { take, skip, again, drop, area, car } = b.dataset;
   if (drop) await api(`/api/tasks/${drop}`, { method: 'DELETE' });
-  else await api('/api/google/calendar', { method: 'POST', json: take ? { event: take, area, zone } : skip ? { event: skip, skip: true } : { event: again, again: true } });
+  else await api('/api/google/calendar', { method: 'POST', json: take ? { event: take, area, zone, ...(car && { car: Number(car) }) } : skip ? { event: skip, skip: true } : { event: again, again: true } });
   lookInCalendar(draw, true);
   if (take || drop) await changed();
 }

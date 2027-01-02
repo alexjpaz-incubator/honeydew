@@ -22,6 +22,8 @@ const NAMING_EDGE = 768; // long edge of the copy sent for a name suggestion; th
 
 let items = [];
 let tasks = [];
+let cars = []; // [{ id, name }]: each has its own appointments on the Health page
+let carForm = null; // on the Health page: 'new' while a car is being added, or the id of the one being renamed
 let places = [];
 let looks = {}; // { place: { icon, color } }: how each place is drawn
 let lists = []; // { id, name, places, tags }
@@ -200,11 +202,11 @@ function redraw() {
   // The Health page: refills and appointments.
   document.body.classList.toggle('in-health', now === 'health');
   $('health').hidden = now !== 'health';
-  if (now === 'health') $('health').innerHTML = healthPage(tasks, foundCount());
+  if (now === 'health' && !$('health').contains(document.activeElement?.matches?.('input') ? document.activeElement : null)) $('health').innerHTML = healthPage(tasks, foundCount(), cars, carForm);
   // The Calendar page, opened from Health, and the log behind the bell.
   document.body.classList.toggle('in-page', now === 'calendar' || now === 'activity');
   $('calendar').hidden = now !== 'calendar';
-  if (now === 'calendar') $('calendar').innerHTML = calendarPage();
+  if (now === 'calendar') $('calendar').innerHTML = calendarPage(cars);
   $('activity').hidden = now !== 'activity';
   $('bell').toggleAttribute('aria-current', now === 'activity');
   if (now === 'activity') $('activity').innerHTML = activityPage();
@@ -324,7 +326,7 @@ async function load() {
     if (waiting) return; // a tap is newer than these answers
     ({ items, lists, places, looks = {} } = food);
     showSpace(food.space);
-    ({ tasks } = todo);
+    ({ tasks, cars = [] } = todo);
     takeGame(game);
     draw();
   } catch (err) {
@@ -395,14 +397,41 @@ $('home').addEventListener('click', (e) => {
   if (calendarTap(e)) draw();
 });
 
+$('health').addEventListener('submit', (e) => {
+  const form = e.target.closest('[data-car-form]');
+  if (!form) return;
+  e.preventDefault();
+  const name = form.querySelector('input').value.trim();
+  if (!name) return;
+  const id = form.dataset.carForm;
+  api(id === 'new' ? '/api/cars' : `/api/cars/${id}`, { method: id === 'new' ? 'POST' : 'PUT', json: { name } })
+    .then(() => { carForm = null; document.activeElement?.blur(); return load(); }).catch((err) => toast(err.message));
+});
+
 $('calendar').addEventListener('click', (e) => { calendarPageTap(e, ZONE, draw, load).catch((err) => { toast(err.message); draw(); }); });
 
 // On the Health page: add one, mark it done, or open it to change it.
 $('health').addEventListener('click', (e) => {
   const add = e.target.closest('[data-add]')?.dataset.add;
   if (add) {
-    const [area, kind] = add.split(':');
-    openTask(null, { area, repeat: KINDS[kind].repeat, icon: KINDS[kind].icons[area] });
+    const [area, kind, car] = add.split(':');
+    openTask(null, { area, repeat: KINDS[kind].repeat, icon: KINDS[kind].icons[area], car: car ? Number(car) : null });
+    return;
+  }
+  // Cars: "+ Car" and a car's name open a small form in place; Remove takes the car and its appointments away.
+  const edit = e.target.closest('[data-car-edit]')?.dataset.carEdit;
+  if (edit || e.target.closest('[data-car-form-close]')) {
+    carForm = !edit ? null : edit === 'new' ? 'new' : Number(edit);
+    document.activeElement?.blur();
+    draw();
+    $('health').querySelector('.car-form input')?.focus();
+    return;
+  }
+  if (e.target.closest('[data-car-remove]')) {
+    const car = cars.find((c) => c.id === carForm);
+    const n = tasks.filter((t) => t.car_id === car.id).length;
+    if (!confirm(`Remove ${car.name}${n ? ` and its ${n === 1 ? 'appointment' : `${n} appointments`}` : ''}?`)) return;
+    api(`/api/cars/${car.id}`, { method: 'DELETE' }).then(() => { carForm = null; document.activeElement?.blur(); return load(); }).catch((err) => toast(err.message));
     return;
   }
   const id = e.target.closest('[data-id]')?.dataset.id;
@@ -879,7 +908,7 @@ let editingTask = null; // { id, places, repeat, points, icon }: id is missing f
 function openTask(task, preset = {}) {
   const day = task?.done_at && task.due_at ? localDay(task.due_at) : '';
   editingTask = { id: task?.id, places: task?.places ?? (filter ? [filter] : []), repeat: task ? task.repeat_days : preset.repeat ?? null, months: task?.repeat_months ?? null, points: task?.points ?? 10,
-    icon: task ? task.icon : preset.icon ?? null, area: task ? task.area : preset.area ?? null, day };
+    icon: task ? task.icon : preset.icon ?? null, area: task ? task.area : preset.area ?? null, car: task ? task.car_id ?? null : preset.car ?? null, day };
   $('task-day').value = day;
   $('task-title').textContent = task ? 'Edit task' : 'Add task';
   $('task-name').value = task?.name ?? '';
@@ -947,7 +976,16 @@ $('task-repeat-n').addEventListener('change', () => { readRepeat(); drawRepeat()
 
 const drawArea = () => {
   $('task-area').innerHTML = chip('Not on it', !editingTask.area, 'data-area=""') + Object.entries(AREAS).map(([area, label]) => chip(label, area === editingTask.area, `data-area="${area}"`)).join('');
+  // A car's appointment says which car.
+  $('task-car').hidden = editingTask.area !== 'car' || !cars.length;
+  $('task-car').innerHTML = cars.map((c) => chip(c.name, c.id === editingTask.car, `data-car="${c.id}"`, 'badge-car')).join('');
 };
+$('task-car').addEventListener('click', (e) => {
+  const car = e.target.closest('[data-car]')?.dataset.car;
+  if (!car) return;
+  editingTask.car = editingTask.car === Number(car) ? null : Number(car);
+  drawArea();
+});
 $('task-area').addEventListener('click', (e) => {
   const area = e.target.closest('[data-area]')?.dataset.area;
   if (area === undefined) return;
@@ -983,7 +1021,7 @@ $('task-form').addEventListener('submit', async (e) => {
   const due = day === mine.day ? {} : { due: day || localDay(Date.now()) };
   $('task-save').disabled = true;
   try {
-    await api(mine.id ? `/api/tasks/${mine.id}` : '/api/tasks', { method: mine.id ? 'PUT' : 'POST', json: { name, places: mine.places, repeat_days: mine.repeat, repeat_months: mine.months, points: mine.points, icon: mine.icon, area: mine.area, ...due, zone: ZONE } });
+    await api(mine.id ? `/api/tasks/${mine.id}` : '/api/tasks', { method: mine.id ? 'PUT' : 'POST', json: { name, places: mine.places, repeat_days: mine.repeat, repeat_months: mine.months, points: mine.points, icon: mine.icon, area: mine.area, car: mine.area === 'car' ? mine.car : null, ...due, zone: ZONE } });
     if (editingTask === mine) $('task-editor').close();
     toast(`Saved ${name}`);
   } catch (err) {

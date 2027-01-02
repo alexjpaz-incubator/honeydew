@@ -300,3 +300,30 @@ test('a task can repeat every few months, like an appointment', async () => {
   assert.deepEqual(((t) => [t.repeat_days, t.repeat_months])(await update({ repeat_months: 6 })), [null, 6]);
   assert.deepEqual(((t) => [t.repeat_days, t.repeat_months, t.due_at])(await update({ repeat_months: null })), [null, null, null]);
 });
+
+test('cars, each with appointments of its own', async () => {
+  const zone = 'America/New_York';
+  assert.deepEqual((await send('/api/tasks')).data.cars, []);
+  const { data: { cars: [blue] } } = await send('/api/cars', 'POST', { name: ' Blue hatchback ' });
+  assert.equal(blue.name, 'Blue hatchback');
+  assert.equal((await send('/api/cars', 'POST', { name: 'blue hatchback' })).status, 409);
+  const van = (await send('/api/cars', 'POST', { name: 'Van' })).data.cars[1];
+  const day = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
+  const { data: { task: oil } } = await send('/api/tasks', 'POST', { name: 'Oil change', area: 'car', car: blue.id, icon: 'repair', due: day, repeat_months: 6, zone });
+  assert.deepEqual([oil.area, oil.car_id, oil.repeat_months, !!oil.done_at], ['car', blue.id, 6, true]);
+  assert.equal((await send('/api/tasks', 'POST', { name: 'Inspection', area: 'car', car: 9999, zone })).status, 400);
+  const { data: { task: check } } = await send('/api/tasks', 'POST', { name: 'Inspection', area: 'car', car: van.id, zone });
+  // Moved to the other car; a car goes away with another area.
+  assert.equal((await send(`/api/tasks/${check.id}`, 'PUT', { car: blue.id })).data.task.car_id, blue.id);
+  assert.equal((await send(`/api/tasks/${check.id}`, 'PUT', { name: 'State inspection' })).data.task.car_id, blue.id);
+  assert.equal((await send(`/api/tasks/${check.id}`, 'PUT', { area: 'medical' })).data.task.car_id, null);
+  assert.equal((await send(`/api/tasks/${check.id}`, 'PUT', { area: 'car', car: van.id })).data.task.car_id, van.id);
+
+  assert.deepEqual((await send(`/api/cars/${van.id}`, 'PUT', { name: 'Camper van' })).data.cars.map((c) => c.name), ['Blue hatchback', 'Camper van']);
+  // Removing a car takes its appointments, and no others.
+  assert.deepEqual((await send(`/api/cars/${van.id}`, 'DELETE')).data.cars.map((c) => c.name), ['Blue hatchback']);
+  const left = (await send('/api/tasks')).data.tasks.filter((t) => t.area === 'car').map((t) => t.name);
+  assert.deepEqual(left, ['Oil change']);
+  assert.equal((await send(`/api/cars/${van.id}`, 'PUT', { name: 'Gone' })).status, 404);
+  await send(`/api/cars/${blue.id}`, 'DELETE');
+});

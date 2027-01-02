@@ -6,6 +6,7 @@ import { HttpError, body, cleanName, json } from './http.js';
 import { nameFor } from './names.js';
 import { peopleRoute, tellAdded } from './people.js';
 import { activityRoute, log, logged, unlogged } from './activity.js';
+import { carsRoute, knownCar, listCars } from './cars.js';
 import { googleRoute, syncSoon, syncSpace } from './google.js';
 import { bringBack, comesBack, knownZone, nextTime, startOf } from './repeat.js';
 import { creditOf, photosRoute } from './photos.js';
@@ -85,7 +86,7 @@ async function route(request, env, ctx, me) {
   if ((m = path.match(/^\/photos\/([\w.-]+)$/)) && method === 'GET') return servePhoto(env, space, m[1]);
 
   const other = await spacesRoute(request, env, me, path) ?? await peopleRoute(request, env, me, path) ?? await photosRoute(request, env, me, path)
-    ?? await gameRoute(request, env, ctx, me, path) ?? await googleRoute(request, env, ctx, me, path) ?? await activityRoute(request, env, me, path);
+    ?? await gameRoute(request, env, ctx, me, path) ?? await googleRoute(request, env, ctx, me, path) ?? await activityRoute(request, env, me, path) ?? await carsRoute(request, env, me, path);
   if (other) return other;
 
   throw new HttpError(404, 'Not found');
@@ -270,7 +271,7 @@ const TASKS = (space) => `SELECT tasks.*, c.done_at AS last_done_at, ${nameFor(s
   LEFT JOIN completions c ON c.id = (SELECT max(id) FROM completions WHERE task_id = tasks.id)
   LEFT JOIN people ON people.id = c.person_id`;
 
-const AREAS = ['medical', 'dental'];
+const AREAS = ['medical', 'dental', 'car', 'hair'];
 function area(v) {
   if (v !== null && !AREAS.includes(v)) throw new HttpError(400, `area must be one of ${AREAS.join(', ')}, or null`);
   return v;
@@ -300,7 +301,7 @@ async function listTasks(env, ctx, space) {
   await syncSoon(env, ctx, space.id);
   await bringBack(env, space);
   const { results } = await env.DB.prepare(`${TASKS(space)} WHERE tasks.space_id = ? ORDER BY tasks.created_at, tasks.id`).bind(space.id).all();
-  return json({ tasks: results.map((row) => view(space, row)), places: space.places, looks: space.looks, space: space.id });
+  return json({ tasks: results.map((row) => view(space, row)), cars: await listCars(env, space), places: space.places, looks: space.looks, space: space.id });
 }
 
 async function requireTask(env, space, id) {
@@ -327,23 +328,24 @@ function worth(v) {
 // due: a day, as yyyy-mm-dd. The task waits until then, such as the next refill or an appointment.
 async function addTask(request, env, ctx, me) {
   const { space } = me;
-  const { name, places = [], repeat_days: repeat = null, repeat_months: monthly = null, points = 10, icon = null, area: part = null, due = null, zone } = await body(request);
+  const { name, places = [], repeat_days: repeat = null, repeat_months: monthly = null, points = 10, icon = null, area: part = null, car = null, due = null, zone } = await body(request);
   const where = knownZone(zone) ?? null;
+  const carId = area(part) === 'car' ? await knownCar(env, space, car) : null;
   const wait = due === null ? { done_at: null, due_at: null } : waitFor(due, where);
   if (repeat !== null && monthly !== null) throw new HttpError(400, 'Set repeat_days or repeat_months, not both');
-  const { id } = await env.DB.prepare('INSERT INTO tasks (space_id, name, places, repeat_days, repeat_months, points, icon, area, done_at, due_at, zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
-    .bind(space.id, cleanName(name), placeList(space, places), repeatDays(repeat), repeatMonths(monthly), worth(points), badge(icon), area(part), wait.done_at, wait.due_at, where).first();
+  const { id } = await env.DB.prepare('INSERT INTO tasks (space_id, name, places, repeat_days, repeat_months, points, icon, area, car_id, done_at, due_at, zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+    .bind(space.id, cleanName(name), placeList(space, places), repeatDays(repeat), repeatMonths(monthly), worth(points), badge(icon), area(part), carId, wait.done_at, wait.due_at, where).first();
   tellAdded(request, env, ctx, me, 'tasks', [id]);
   return json({ task: view(space, await requireTask(env, space, id)) }, 201);
 }
 
-// Any of { name, places, repeat_days, repeat_months, points, icon, area, due, done }. What is left out stays as it is.
+// Any of { name, places, repeat_days, repeat_months, points, icon, area, car, due, done }. What is left out stays as it is.
 // Setting one of repeat_days and repeat_months clears the other. due moves the day
 // a waiting task comes back, or makes it wait until that day. zone is the time zone of the one asking.
 // { done: false, undo: true } takes back that it was done. Without undo, a repeating task is only needed again early.
 async function updateTask(request, env, me, id) {
   const { space } = me;
-  const { name, places, repeat_days: repeat, repeat_months: monthly, points, icon, area: part, due: on, done, undo, zone } = await body(request);
+  const { name, places, repeat_days: repeat, repeat_months: monthly, points, icon, area: part, car, due: on, done, undo, zone } = await body(request);
   if (done !== undefined && typeof done !== 'boolean') throw new HttpError(400, 'done must be true or false');
   await bringBack(env, space);
   const old = await requireTask(env, space, id);
@@ -357,9 +359,12 @@ async function updateTask(request, env, me, id) {
   let due = isDone === wasDone ? old.due_at : null;
   if (isDone && (!wasDone || days !== old.repeat_days || months !== old.repeat_months)) due = nextTime(doneAt, days, months, where);
   if (on !== undefined && on !== null && done === undefined) ({ done_at: doneAt, due_at: due } = waitFor(on, where, old.done_at));
-  const changes = [env.DB.prepare('UPDATE tasks SET name = ?, places = ?, repeat_days = ?, repeat_months = ?, points = ?, icon = ?, area = ?, done_at = ?, due_at = ?, zone = ? WHERE id = ?')
+  // A car goes with the area 'car' only.
+  const section = part === undefined ? old.area : area(part);
+  const carId = section !== 'car' ? null : car === undefined ? old.car_id : await knownCar(env, space, car);
+  const changes = [env.DB.prepare('UPDATE tasks SET name = ?, places = ?, repeat_days = ?, repeat_months = ?, points = ?, icon = ?, area = ?, car_id = ?, done_at = ?, due_at = ?, zone = ? WHERE id = ?')
     .bind(name === undefined ? old.name : cleanName(name), places === undefined ? old.places : placeList(space, places), days, months,
-      points === undefined ? old.points : worth(points), icon === undefined ? old.icon : badge(icon), part === undefined ? old.area : area(part), doneAt, due, where, id)];
+      points === undefined ? old.points : worth(points), icon === undefined ? old.icon : badge(icon), section, carId, doneAt, due, where, id)];
   if (isDone && !wasDone) {
     // In game mode it earns the task's points, but once a day, so doing it over and over doesn't add up.
     changes.push(env.DB.prepare(`INSERT INTO completions (space_id, task_id, person_id, done_at, points)
