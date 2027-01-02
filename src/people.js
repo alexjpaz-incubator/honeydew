@@ -132,7 +132,7 @@ async function nudge(request, env, me) {
   const { task, item } = await body(request);
   await bringBack(env, me.space);
   if (task !== undefined) {
-    await env.DB.prepare('UPDATE tasks SET done_at = NULL, due_at = NULL WHERE id = ? AND space_id = ? AND done_at IS NOT NULL AND repeat_days IS NOT NULL')
+    await env.DB.prepare('UPDATE tasks SET done_at = NULL, due_at = NULL WHERE id = ? AND space_id = ? AND done_at IS NOT NULL AND (repeat_days IS NOT NULL OR repeat_months IS NOT NULL)')
       .bind(Number(task), me.space.id).run();
   }
   let message;

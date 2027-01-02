@@ -281,3 +281,22 @@ test('a task can wait for a day, and belong to the Health page', async () => {
   assert.equal((await send(`/api/tasks/${visit.id}`, 'PUT', { due: 'soon' })).status, 400);
   for (const id of [task.id, visit.id]) await send(`/api/tasks/${id}`, 'DELETE');
 });
+
+test('a task can repeat every few months, like an appointment', async () => {
+  const zone = 'America/New_York';
+  const { data: { task } } = await send('/api/tasks', 'POST', { name: 'See the doctor', repeat_months: 3, area: 'medical', icon: 'doctor', zone });
+  assert.deepEqual([task.repeat_months, task.repeat_days], [3, null]);
+  for (const repeat_months of [0, 1.5, 25, '3']) assert.equal((await send('/api/tasks', 'POST', { name: 'x', repeat_months })).status, 400);
+  assert.equal((await send('/api/tasks', 'POST', { name: 'x', repeat_months: 3, repeat_days: 7 })).status, 400);
+  const update = async (json) => (await send(`/api/tasks/${task.id}`, 'PUT', { ...json, zone })).data.task;
+
+  const done = await update({ done: true });
+  const days = (Date.parse(done.due_at) - Date.parse(done.done_at)) / 864e5;
+  assert.ok(days > 88 && days < 93, `about three months: ${days}`);
+  assert.equal((await send('/api/outstanding')).data.tasks.some((t) => t.id === task.id), false);
+
+  // Days take the place of months, and months of days.
+  assert.deepEqual(((t) => [t.repeat_days, t.repeat_months])(await update({ repeat_days: 90 })), [90, null]);
+  assert.deepEqual(((t) => [t.repeat_days, t.repeat_months])(await update({ repeat_months: 6 })), [null, 6]);
+  assert.deepEqual(((t) => [t.repeat_days, t.repeat_months, t.due_at])(await update({ repeat_months: null })), [null, null, null]);
+});

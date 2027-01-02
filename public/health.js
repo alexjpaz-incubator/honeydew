@@ -22,7 +22,7 @@ const when = (time) => {
 function row(t) {
   const refill = !!t.repeat_days;
   const open = !t.done_at;
-  const state = open ? '<strong class="due">Due now</strong>' : t.due_at ? esc(when(t.due_at)) : 'No day set';
+  const state = `${open ? '<strong class="due">Due now</strong>' : t.due_at ? esc(when(t.due_at)) : 'No day set'}${t.repeat_months ? `, every ${t.repeat_months === 1 ? 'month' : `${t.repeat_months} months`}` : ''}`;
   return `<li data-id="${t.id}" class="${open ? 'due' : ''}">
     <button type="button" class="open task" data-act="edit-task" aria-label="Edit ${esc(t.name)}">${t.icon ? `<span class="badge">${ico(`badge-${t.icon}`)}</span>` : ''}<span><span class="name">${esc(t.name)}</span>
       <span class="where">${state}</span></span></button>
@@ -46,5 +46,5 @@ export function healthPage(tasks) {
       return `<div class="list-head"><h3>${k.title}</h3><button type="button" data-add="${area}:${kind}">${k.add}</button></div>
         ${list.length ? `<ul class="rows">${list.map(row).join('')}</ul>` : `<p class="none">${k.none}</p>`}`;
     }).join('')}`;
-  }).join('') + '<p class="hint">Each one comes up on the Tasks page, the widget and the daily reminder on its day. Everyone in this Honeydew can see them.</p>';
+  }).join('') + '<p class="hint">Each one comes up on the Tasks page, the widget and the daily reminder on its day. An appointment can come round every few months: open it and set Repeats. Everyone in this Honeydew can see them.</p>';
 }

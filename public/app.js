@@ -106,8 +106,10 @@ function row(i) {
 }
 
 // Whole weeks are said in weeks; 7 days and 1 week are the same thing.
-const repeatParts = (days) => (days % 7 ? [days, 'days'] : [days / 7, 'weeks']);
-const repeatText = (days) => { const [n, unit] = repeatParts(days); return n === 1 ? `Every ${unit.slice(0, -1)}` : `Every ${n} ${unit}`; };
+// A task repeats in days (repeat_days) or in calendar months (repeat_months), never both.
+const repeats = (t) => !!(t.repeat_days || t.repeat_months);
+const repeatParts = (days, months) => (months ? [months, 'months'] : days % 7 ? [days, 'days'] : [days / 7, 'weeks']);
+const repeatText = (t) => { const [n, unit] = repeatParts(t.repeat_days, t.repeat_months); return n === 1 ? `Every ${unit.slice(0, -1)}` : `Every ${n} ${unit}`; };
 
 // Whole days from today: 0 is today, -1 yesterday.
 const daysAway = (time) => Math.round((new Date(time).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
@@ -118,12 +120,12 @@ function dayText(time) {
 }
 
 function taskRow(t) {
-  const last = t.last_done_at && `${t.repeat_days && !t.done_at ? 'Last done' : 'Done'} ${dayText(t.last_done_at)} by ${t.last_done_by}`;
+  const last = t.last_done_at && `${repeats(t) && !t.done_at ? 'Last done' : 'Done'} ${dayText(t.last_done_at)} by ${t.last_done_by}`;
   const back = t.done_at && t.due_at ? `Back ${dayText(t.due_at)}` : '';
   return `<li data-id="${t.id}">
     <button type="button" class="check" role="checkbox" aria-checked="${!!t.done_at}" data-act="done" aria-label="${esc(t.name)} is done"><span aria-hidden="true">✓</span></button>
     <button type="button" class="open task" data-act="edit-task" aria-label="Edit ${esc(t.name)}">${badgeOf(t)}<span><span class="name">${esc(t.name)}</span>
-      <span class="where">${whereParts(t)}${t.repeat_days ? part('repeat', repeatText(t.repeat_days)) : ''}${t.done_at ? '' : worthPart(t)}</span>
+      <span class="where">${whereParts(t)}${repeats(t) ? part('repeat', repeatText(t)) : ''}${t.done_at ? '' : worthPart(t)}</span>
       ${back || last ? `<span class="where">${esc([back, last].filter(Boolean).join('. '))}</span>` : ''}</span></button>
   </li>`;
 }
@@ -279,7 +281,7 @@ function setDone(id, done, undo = false) {
   if (!task) return;
   const now = new Date().toISOString();
   // The server answers with the exact times and who did it; until then these are close enough.
-  keepTask({ ...task, done_at: done ? now : null, last_done_at: null, due_at: done && task.repeat_days ? new Date(Date.now() + task.repeat_days * 864e5).toISOString() : null });
+  keepTask({ ...task, done_at: done ? now : null, last_done_at: null, due_at: done && repeats(task) ? new Date(Date.now() + (task.repeat_days || task.repeat_months * 30) * 864e5).toISOString() : null });
   draw();
   save(`/api/tasks/${id}`, { done, undo, zone: ZONE });
   saving.then(load);
@@ -469,7 +471,7 @@ async function openMenu(id) {
   const words = { got: isGot(it) ? 'Get more' : 'Got it', done: it.done_at ? 'Not done' : 'Done', more: 'Move or change place', nudge: 'Nudge the others' };
   $('row-menu-title').textContent = it.name;
   $('row-menu-list').innerHTML = Object.entries(ACTIONS[kind])
-    .filter(([action]) => !['menu', 'none'].includes(action) && (action !== 'nudge' || (canNudge() && !(it.done_at && !it.repeat_days))))
+    .filter(([action]) => !['menu', 'none'].includes(action) && (action !== 'nudge' || (canNudge() && !(it.done_at && !repeats(it)))))
     .map(([action, [icon, label]]) => `<button value="${action}" class="${action === 'off' ? 'danger' : ''}">${ico(icon)}${words[action] ?? label}</button>`).join('');
   // After a hold the finger is still down, and lifting it over the menu must not pick from it.
   if (held) {
@@ -861,7 +863,7 @@ let editingTask = null; // { id, places, repeat, points, icon }: id is missing f
 // preset: what a new task starts with, { area, repeat, icon }, from the Health page.
 function openTask(task, preset = {}) {
   const day = task?.done_at && task.due_at ? localDay(task.due_at) : '';
-  editingTask = { id: task?.id, places: task?.places ?? (filter ? [filter] : []), repeat: task ? task.repeat_days : preset.repeat ?? null, points: task?.points ?? 10,
+  editingTask = { id: task?.id, places: task?.places ?? (filter ? [filter] : []), repeat: task ? task.repeat_days : preset.repeat ?? null, months: task?.repeat_months ?? null, points: task?.points ?? 10,
     icon: task ? task.icon : preset.icon ?? null, area: task ? task.area : preset.area ?? null, day };
   $('task-day').value = day;
   $('task-title').textContent = task ? 'Edit task' : 'Add task';
@@ -908,19 +910,20 @@ $('task-badge').addEventListener('click', (e) => {
   $('task-badge').querySelector(`[data-badge="${name}"]`).focus({ preventScroll: true });
 });
 
-// One line: "Every [2] [weeks]", or "Doesn't repeat". Any number of days (up to a year) or weeks.
+// One line: "Every [2] [weeks]", or "Doesn't repeat". Any number of days (up to a year), weeks or months (up to 24).
+const MOST = { days: 365, weeks: 52, months: 24 };
 function drawRepeat() {
-  const [n, unit] = editingTask.repeat ? repeatParts(editingTask.repeat) : ['', ''];
+  const [n, unit] = editingTask.repeat || editingTask.months ? repeatParts(editingTask.repeat, editingTask.months) : ['', ''];
   $('task-repeat').classList.toggle('repeating', !!unit);
   $('task-repeat-n').value = n;
-  $('task-repeat-n').max = unit === 'weeks' ? 52 : 365;
+  $('task-repeat-n').max = MOST[unit] ?? 365;
   $('task-repeat-unit').value = unit;
 }
 function readRepeat() {
   const unit = $('task-repeat-unit').value;
-  const size = unit === 'weeks' ? 7 : 1;
-  const n = Math.round(Number($('task-repeat-n').value)) || 1;
-  editingTask.repeat = unit ? Math.min(Math.max(n, 1), Math.floor(365 / size)) * size : null;
+  const n = Math.min(Math.max(Math.round(Number($('task-repeat-n').value)) || 1, 1), MOST[unit] ?? 1);
+  editingTask.repeat = unit === 'days' ? n : unit === 'weeks' ? n * 7 : null;
+  editingTask.months = unit === 'months' ? n : null;
 }
 $('task-repeat-unit').addEventListener('change', () => { readRepeat(); drawRepeat(); });
 // While typing, the number is left alone; it is tidied when the field is left.
@@ -965,7 +968,7 @@ $('task-form').addEventListener('submit', async (e) => {
   const due = day === mine.day ? {} : { due: day || localDay(Date.now()) };
   $('task-save').disabled = true;
   try {
-    await api(mine.id ? `/api/tasks/${mine.id}` : '/api/tasks', { method: mine.id ? 'PUT' : 'POST', json: { name, places: mine.places, repeat_days: mine.repeat, points: mine.points, icon: mine.icon, area: mine.area, ...due, zone: ZONE } });
+    await api(mine.id ? `/api/tasks/${mine.id}` : '/api/tasks', { method: mine.id ? 'PUT' : 'POST', json: { name, places: mine.places, repeat_days: mine.repeat, repeat_months: mine.months, points: mine.points, icon: mine.icon, area: mine.area, ...due, zone: ZONE } });
     if (editingTask === mine) $('task-editor').close();
     toast(`Saved ${name}`);
   } catch (err) {

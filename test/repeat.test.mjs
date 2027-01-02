@@ -14,6 +14,14 @@ test('a task comes back at midnight where the people are', () => {
   assert.equal(comesBack('2026-10-31T17:00:00.000Z', 2, 'America/New_York'), '2026-11-02T05:00:00.000Z');
 });
 
+test('a task can come back some calendar months later', () => {
+  assert.equal(comesBack('2027-01-02T15:00:00.000Z', 0, 'America/New_York', 3), '2027-04-02T04:00:00.000Z');
+  // The same day of the month, or the last one when the month is shorter; and across the year.
+  assert.equal(comesBack('2026-11-30T15:00:00.000Z', 0, 'UTC', 3), '2027-02-28T00:00:00.000Z');
+  assert.equal(comesBack('2026-01-31T15:00:00.000Z', 0, 'UTC', 1), '2026-02-28T00:00:00.000Z');
+  assert.equal(comesBack('2026-12-15T15:00:00.000Z', 0, 'UTC', 12), '2027-12-15T00:00:00.000Z');
+});
+
 test('only real time zones', () => {
   assert.equal(knownZone('America/New_York'), 'America/New_York');
   assert.equal(knownZone('Mars/Olympus'), undefined);
