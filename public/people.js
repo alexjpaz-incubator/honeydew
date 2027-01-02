@@ -1,6 +1,7 @@
 // The people who share a space: nudges, notifications on this phone, and the Settings pages.
 import { APP_FILE, appState } from './updates.js';
 import { fillGestures, summary } from './gestures.js';
+import { googleSummary, loadGoogle, showGoogle, startGoogle } from './google.js';
 import { PLACE_COLORS, PLACE_ICONS, placeIco } from './places.js';
 import { api, esc, ico, showSpace, toast } from './util.js';
 
@@ -100,6 +101,7 @@ function menu() {
     ['game', 'trophy', 'Game mode', $('game-on').checked ? 'On' : 'Off'],
     ['gestures', 'swipe', 'Gestures', summary()],
     ['notifications', 'bell', 'Notifications', notified],
+    ['google', 'tasks', 'Google Tasks', googleSummary()],
     APP && ['app', 'repeat', 'The Android app', APP.old ? 'Needs one install by hand' : APP.text.split('. ')[0]],
   ];
   $('settings-menu').innerHTML = rows.filter(Boolean).map(([to, icon, title, now]) => `<a href="#settings/${to}">${ico(icon)}
@@ -118,6 +120,7 @@ function showPage(moved) {
   for (const s of sections) s.hidden = s !== shown;
   $('settings-back').hidden = shown === sections[0];
   $('people-title').textContent = shown.dataset.title ?? space?.name ?? 'Settings';
+  if (shown.dataset.page === 'google') showGoogle();
   if (moved) {
     fill();
     $('people-error').textContent = '';
@@ -182,6 +185,8 @@ export async function openSpace() {
 export async function startPeople(redrawLists, reloadLists) {
   redraw = redrawLists;
   reload = reloadLists;
+  startGoogle(() => reload());
+  loadGoogle().then(() => { if (inSettings()) menu(); });
   await refresh();
 }
 

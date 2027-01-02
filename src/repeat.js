@@ -22,6 +22,12 @@ export function comesBack(from, days, zone, months = 0) {
   return new Date(midnight - offset(zone, guess)).toISOString(); // again, as the clocks may change that day
 }
 
+/** When a task that was done at `doneAt` comes back, or null if it doesn't repeat. */
+export const nextTime = (doneAt, days, months, zone) => (days ? comesBack(doneAt, days, zone ?? 'UTC') : months ? comesBack(doneAt, 0, zone ?? 'UTC', months) : null);
+
+/** The day, as yyyy-mm-dd, that an ISO time falls on in a time zone. */
+export const dayIn = (time, zone) => new Date(Date.parse(time) + offset(zone, Date.parse(time))).toISOString().slice(0, 10);
+
 /** The midnight that starts a day given as yyyy-mm-dd, in a time zone, as an ISO time. */
 export function startOf(day, zone) {
   const [y, m, d] = day.split('-').map(Number);

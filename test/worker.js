@@ -82,7 +82,70 @@ async function overdue(env) {
   return Response.json({});
 }
 
+// A stand-in for Google's sign-in and Tasks API (src/google.js), kept in memory. test/google.test.mjs looks at it
+// and changes it through /api/test/google, as someone would in the Google Tasks app.
+const google = { lists: [], tasks: [], events: [], calls: 0, next: 1, refused: false };
+async function GOOGLE(url, init = {}) {
+  const { pathname, searchParams } = new URL(url);
+  const sent = init.body && !String(init.body).startsWith('{') ? Object.fromEntries(new URLSearchParams(init.body)) : init.body ? JSON.parse(init.body) : {};
+  google.calls += 1;
+  if (pathname === '/token') {
+    if (google.refused) return Response.json({ error: 'invalid_grant' }, { status: 400 });
+    if (sent.client_secret !== 'a-secret-for-tests') return Response.json({ error: 'invalid_client' }, { status: 401 });
+    if (sent.grant_type === 'authorization_code') return sent.code === 'good-code' ? Response.json({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 }) : Response.json({ error: 'invalid_grant' }, { status: 400 });
+    return sent.refresh_token === 'refresh-1' ? Response.json({ access_token: 'access-1', expires_in: 3600 }) : Response.json({ error: 'invalid_grant' }, { status: 400 });
+  }
+  if (pathname === '/revoke') { google.revoked = sent.token; return Response.json({}); }
+  if (init.headers?.Authorization !== 'Bearer access-1') return Response.json({}, { status: 401 });
+  let m;
+  if (pathname === '/calendar/v3/calendars/primary/events') return Response.json({ items: google.events });
+  if (pathname === '/tasks/v1/users/@me/lists') {
+    const list = { id: `list-${google.next++}`, title: sent.title };
+    google.lists.push(list);
+    return Response.json(list);
+  }
+  if ((m = pathname.match(/^\/tasks\/v1\/lists\/([\w-]+)\/tasks$/))) {
+    if (!google.lists.some((l) => l.id === m[1])) return Response.json({}, { status: 404 });
+    if ((init.method ?? 'GET') === 'GET') {
+      const from = Number(searchParams.get('pageToken') ?? 0);
+      const all = google.tasks.filter((t) => t.list === m[1]);
+      return Response.json({ items: all.slice(from, from + 100), ...(all.length > from + 100 && { nextPageToken: String(from + 100) }) });
+    }
+    const task = { id: `g-${google.next++}`, list: m[1], status: 'needsAction', ...sent };
+    if (task.due === null) delete task.due;
+    google.tasks.push(task);
+    return Response.json(task);
+  }
+  if ((m = pathname.match(/^\/tasks\/v1\/lists\/([\w-]+)\/tasks\/([\w-]+)$/))) {
+    const task = google.tasks.find((t) => t.id === m[2] && t.list === m[1]);
+    if (!task) return Response.json({}, { status: 404 });
+    if (init.method === 'DELETE') { task.deleted = true; return new Response(null, { status: 204 }); }
+    Object.assign(task, sent);
+    for (const k of Object.keys(task)) if (task[k] === null) delete task[k];
+    return Response.json(task);
+  }
+  return Response.json({}, { status: 400 });
+}
+
+// GET: what Google holds. POST { add }, { change: id, ...fields }, { refused }: what someone does over there.
+async function googleSide(request, env) {
+  if (request.method === 'POST') {
+    const { add, change, refused, ...fields } = await request.json();
+    if (add) google.tasks.push({ id: `g-${google.next++}`, list: google.lists.at(-1).id, status: 'needsAction', ...add });
+    if (change) Object.assign(google.tasks.find((t) => t.id === change), fields);
+    if (refused !== undefined) google.refused = refused;
+    if (fields.events) google.events = fields.events;
+    if (fields.expire) await env.DB.prepare('UPDATE google_links SET expires_at = NULL').run();
+  }
+  return Response.json(google);
+}
+
 export { OurWorkers };
 export default {
-  fetch: async (request, env, ctx) => (new URL(request.url).pathname === '/api/test/overdue' ? overdue(env) : worker.fetch(await signedIn(request), { ...env, AI, TELL_AFTER_MS: 300, ACCESS_TEAM: TEAM }, ctx)),
+  fetch: async (request, env, ctx) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api/test/overdue') return overdue(env);
+    if (pathname === '/api/test/google') return googleSide(request, env);
+    return worker.fetch(await signedIn(request), { ...env, AI, GOOGLE, TELL_AFTER_MS: 300, ACCESS_TEAM: TEAM }, ctx);
+  },
 };

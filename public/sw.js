@@ -2,7 +2,7 @@
 const SHELL = 'shell-v1';
 const DATA = 'data-v1';
 const PHOTOS = 'photos-v1';
-const SHELL_FILES = ['/', '/app.js', '/motion.js', '/util.js', '/people.js', '/places.js', '/join.js', '/finder.js', '/commons.js', '/dialogs.js', '/badges.js', '/batch.js', '/camera.js', '/game.js', '/gestures.js', '/health.js', '/home.js', '/updates.js', '/styles.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/melon.svg', '/icons/icon-192.png'];
+const SHELL_FILES = ['/', '/app.js', '/motion.js', '/util.js', '/people.js', '/places.js', '/join.js', '/finder.js', '/commons.js', '/dialogs.js', '/badges.js', '/batch.js', '/camera.js', '/game.js', '/gestures.js', '/google.js', '/health.js', '/home.js', '/updates.js', '/styles.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/melon.svg', '/icons/icon-192.png'];
 const MAX_PHOTOS = 300;
 
 self.addEventListener('install', (event) => {

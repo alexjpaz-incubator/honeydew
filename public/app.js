@@ -197,7 +197,7 @@ function redraw() {
   // The Health page: refills and appointments.
   document.body.classList.toggle('in-health', now === 'health');
   $('health').hidden = now !== 'health';
-  if (now === 'health' && !$('health').contains(document.activeElement?.matches?.('input') ? document.activeElement : null)) $('health').innerHTML = healthPage(tasks);
+  if (now === 'health' && !$('health').contains(document.activeElement?.matches?.('input') ? document.activeElement : null)) $('health').innerHTML = healthPage(tasks, lookInCalendar());
   $('add-photo').toggleAttribute('hidden', now === 'tasks');
   $('add-plus').toggleAttribute('hidden', now !== 'tasks');
   $('add').ariaLabel = $('add').title = now === 'tasks' ? 'Add task' : 'Add item';
@@ -380,7 +380,28 @@ function doAct(act, id) {
 $('home').addEventListener('click', (e) => { const at = e.target.closest('[data-place]'); if (at) filter = at.dataset.place; });
 
 // On the Health page: add one, mark it done, switch between 30 and 90 days, or move its day.
+// Appointments in their Google Calendar that could go on the Health page. Asked for when the page is shown, at most
+// every few minutes; the page is drawn again when the answer is in. Without Google connected there are none.
+let found = [];
+let lookedAt = 0;
+function lookInCalendar() {
+  if (Date.now() - lookedAt > 3 * 60_000) {
+    lookedAt = Date.now();
+    api('/api/google/calendar').then((answer) => { found = answer.found ?? []; if (found.length) draw(); }).catch(() => {});
+  }
+  return found;
+}
+
 $('health').addEventListener('click', (e) => {
+  const offer = e.target.closest('[data-take], [data-skip]');
+  if (offer) {
+    const event = offer.dataset.take ?? offer.dataset.skip;
+    const json = offer.dataset.take ? { event, area: offer.dataset.area, zone: ZONE } : { event, skip: true };
+    found = found.filter((a) => a.event !== event);
+    draw();
+    api('/api/google/calendar', { method: 'POST', json }).then(() => (offer.dataset.take ? load() : null)).catch((err) => { lookedAt = 0; toast(err.message); });
+    return;
+  }
   const add = e.target.closest('[data-add]')?.dataset.add;
   if (add) {
     const [area, kind] = add.split(':');
