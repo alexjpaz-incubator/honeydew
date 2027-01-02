@@ -1,5 +1,6 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { signedInAs } from './access.js';
+import { BADGES } from './badges.js';
 import { WORTH, gameRoute } from './game.js';
 import { HttpError, body, cleanName, json } from './http.js';
 import { peopleRoute, tellAdded } from './people.js';
@@ -246,6 +247,11 @@ async function deleteList(env, space, id) {
 
 const MAX_REPEAT_DAYS = 365;
 
+function badge(v) {
+  if (v !== null && !BADGES.includes(v)) throw new HttpError(400, `icon must be one of ${BADGES.join(', ')}, or null`);
+  return v;
+}
+
 // With when it was last done, and by whom.
 const TASKS = `SELECT tasks.*, c.done_at AS last_done_at, people.name AS last_done_by FROM tasks
   LEFT JOIN completions c ON c.id = (SELECT max(id) FROM completions WHERE task_id = tasks.id)
@@ -275,18 +281,18 @@ function worth(v) {
 
 async function addTask(request, env, ctx, me) {
   const { space } = me;
-  const { name, places = [], repeat_days: repeat = null, points = 10, zone } = await body(request);
-  const { id } = await env.DB.prepare('INSERT INTO tasks (space_id, name, places, repeat_days, points, zone) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
-    .bind(space.id, cleanName(name), placeList(space, places), repeatDays(repeat), worth(points), knownZone(zone) ?? null).first();
+  const { name, places = [], repeat_days: repeat = null, points = 10, icon = null, zone } = await body(request);
+  const { id } = await env.DB.prepare('INSERT INTO tasks (space_id, name, places, repeat_days, points, icon, zone) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id')
+    .bind(space.id, cleanName(name), placeList(space, places), repeatDays(repeat), worth(points), badge(icon), knownZone(zone) ?? null).first();
   tellAdded(request, env, ctx, me, 'tasks', [id]);
   return json({ task: view(space, await requireTask(env, space, id)) }, 201);
 }
 
-// Any of { name, places, repeat_days, points, done }. What is left out stays as it is. zone is the time zone of the one asking.
+// Any of { name, places, repeat_days, points, icon, done }. What is left out stays as it is. zone is the time zone of the one asking.
 // { done: false, undo: true } takes back that it was done. Without undo, a repeating task is only needed again early.
 async function updateTask(request, env, me, id) {
   const { space } = me;
-  const { name, places, repeat_days: repeat, points, done, undo, zone } = await body(request);
+  const { name, places, repeat_days: repeat, points, icon, done, undo, zone } = await body(request);
   if (done !== undefined && typeof done !== 'boolean') throw new HttpError(400, 'done must be true or false');
   await bringBack(env, space);
   const old = await requireTask(env, space, id);
@@ -297,9 +303,9 @@ async function updateTask(request, env, me, id) {
   const doneAt = isDone ? old.done_at ?? new Date().toISOString() : null;
   let due = isDone === wasDone ? old.due_at : null;
   if (isDone && (!wasDone || days !== old.repeat_days)) due = days ? comesBack(doneAt, days, where ?? 'UTC') : null;
-  const changes = [env.DB.prepare('UPDATE tasks SET name = ?, places = ?, repeat_days = ?, points = ?, done_at = ?, due_at = ?, zone = ? WHERE id = ?')
+  const changes = [env.DB.prepare('UPDATE tasks SET name = ?, places = ?, repeat_days = ?, points = ?, icon = ?, done_at = ?, due_at = ?, zone = ? WHERE id = ?')
     .bind(name === undefined ? old.name : cleanName(name), places === undefined ? old.places : placeList(space, places), days,
-      points === undefined ? old.points : worth(points), doneAt, due, where, id)];
+      points === undefined ? old.points : worth(points), icon === undefined ? old.icon : badge(icon), doneAt, due, where, id)];
   if (isDone && !wasDone) {
     // In game mode it earns the task's points, but once a day, so doing it over and over doesn't add up.
     changes.push(env.DB.prepare(`INSERT INTO completions (space_id, task_id, person_id, done_at, points)
@@ -326,7 +332,7 @@ async function outstanding(env, space) {
   const [food, tasks] = await env.DB.batch([
     env.DB.prepare(`SELECT i.id, i.name, i.photo, i.places, i.needed_at, l.name AS list FROM items i LEFT JOIN lists l ON l.id = i.list_id
       WHERE i.space_id = ? AND i.needed_at IS NOT NULL ORDER BY i.needed_at, i.id`).bind(space.id),
-    env.DB.prepare('SELECT id, name, places, created_at, repeat_days, due_at FROM tasks WHERE space_id = ? AND done_at IS NULL ORDER BY created_at, id').bind(space.id),
+    env.DB.prepare('SELECT id, name, places, created_at, repeat_days, due_at, icon FROM tasks WHERE space_id = ? AND done_at IS NULL ORDER BY created_at, id').bind(space.id),
   ]);
   return json({ count: food.results.length + tasks.results.length, food: food.results.map((row) => view(space, row)), tasks: tasks.results.map((row) => view(space, row)) });
 }

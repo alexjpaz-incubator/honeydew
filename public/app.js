@@ -113,7 +113,7 @@ function taskRow(t) {
   const back = t.done_at && t.due_at ? `Back ${dayText(t.due_at)}` : '';
   return `<li data-id="${t.id}">
     <button type="button" class="check" role="checkbox" aria-checked="${!!t.done_at}" data-act="done" aria-label="${esc(t.name)} is done"><span aria-hidden="true">✓</span></button>
-    <button type="button" class="open task" data-act="edit-task" aria-label="Edit ${esc(t.name)}"><span><span class="name">${esc(t.name)}</span>
+    <button type="button" class="open task" data-act="edit-task" aria-label="Edit ${esc(t.name)}">${badgeOf(t)}<span><span class="name">${esc(t.name)}</span>
       <span class="where">${whereParts(t)}${t.repeat_days ? part('repeat', repeatText(t.repeat_days)) : ''}${t.done_at ? '' : worthPart(t)}</span>
       ${back || last ? `<span class="where">${esc([back, last].filter(Boolean).join('. '))}</span>` : ''}</span></button>
     ${t.done_at && !t.repeat_days ? '' : nudgeButton(t.name)}
@@ -741,16 +741,22 @@ startBatch({
 
 // ---------- adding and editing tasks ----------
 
-let editingTask = null; // { id, places, repeat, points }: id is missing for a new task
+// What a screen reader says for each badge, in the order they are offered. The names are those in src/badges.js.
+const BADGES = { bulb: 'Light bulb', wrench: 'Wrench', home: 'House', car: 'Car', cart: 'Shopping cart', trash: 'Bin', drop: 'Water drop', leaf: 'Leaf',
+  paw: 'Paw', phone: 'Phone', mail: 'Letter', money: 'Money', calendar: 'Calendar', flag: 'Flag', star: 'Star', heart: 'Heart', warning: 'Warning' };
+const badgeOf = (t) => (BADGES[t.icon] ? `<span class="badge" role="img" aria-label="${BADGES[t.icon]}">${ico(`badge-${t.icon}`)}</span>` : '');
+
+let editingTask = null; // { id, places, repeat, points, icon }: id is missing for a new task
 
 function openTask(task) {
-  editingTask = { id: task?.id, places: task?.places ?? (filter ? [filter] : []), repeat: task?.repeat_days ?? null, points: task?.points ?? 10 };
+  editingTask = { id: task?.id, places: task?.places ?? (filter ? [filter] : []), repeat: task?.repeat_days ?? null, points: task?.points ?? 10, icon: task?.icon ?? null };
   $('task-title').textContent = task ? 'Edit task' : 'Add task';
   $('task-name').value = task?.name ?? '';
   $('task-delete').hidden = !task;
   $('task-save').disabled = false;
   $('task-status').textContent = '';
   drawTaskPlaces();
+  drawBadges();
   drawRepeat();
   drawWorth();
   $('task-editor').showModal();
@@ -759,6 +765,18 @@ function openTask(task) {
 const drawTaskPlaces = () => {
   $('task-places').innerHTML = places.map((p) => chip(p, editingTask.places.includes(p), `data-place="${esc(p)}"`)).join('');
 };
+
+// Tapping the one that is on takes it off again.
+const drawBadges = () => {
+  $('task-badge').innerHTML = Object.entries(BADGES).map(([name, label]) => `<button type="button" class="chip" aria-pressed="${name === editingTask.icon}" aria-label="${label}" title="${label}" data-badge="${name}">${ico(`badge-${name}`)}</button>`).join('');
+};
+$('task-badge').addEventListener('click', (e) => {
+  const name = e.target.closest('[data-badge]')?.dataset.badge;
+  if (!name) return;
+  editingTask.icon = editingTask.icon === name ? null : name;
+  drawBadges();
+  $('task-badge').querySelector(`[data-badge="${name}"]`).focus();
+});
 
 function drawRepeat() {
   const now = editingTask.repeat;
@@ -798,7 +816,7 @@ $('task-form').addEventListener('submit', async (e) => {
   if (!name) { $('task-name').value = ''; $('task-name').reportValidity(); return; }
   $('task-save').disabled = true;
   try {
-    await api(mine.id ? `/api/tasks/${mine.id}` : '/api/tasks', { method: mine.id ? 'PUT' : 'POST', json: { name, places: mine.places, repeat_days: mine.repeat, points: mine.points, zone: ZONE } });
+    await api(mine.id ? `/api/tasks/${mine.id}` : '/api/tasks', { method: mine.id ? 'PUT' : 'POST', json: { name, places: mine.places, repeat_days: mine.repeat, points: mine.points, icon: mine.icon, zone: ZONE } });
     if (editingTask === mine) $('task-editor').close();
     toast(`Saved ${name}`);
   } catch (err) {

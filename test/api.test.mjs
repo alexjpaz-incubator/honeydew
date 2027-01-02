@@ -230,3 +230,16 @@ test('match a photo with the items there are', async () => {
   assert.equal((await upload('/api/identify', 'POST', 'x', 'text/plain')).status, 415);
   assert.equal((await send('/api/items')).data.items.length, before, 'it only looks');
 });
+
+test('a task can have a badge', async () => {
+  const { data: { task } } = await send('/api/tasks', 'POST', { name: 'Change the bulb', icon: 'bulb' });
+  assert.equal(task.icon, 'bulb');
+  assert.equal((await send('/api/tasks', 'POST', { name: 'x', icon: 'rocket' })).status, 400);
+  const update = async (json) => (await send(`/api/tasks/${task.id}`, 'PUT', json)).data.task;
+  assert.equal((await update({ name: 'Change the hall bulb' })).icon, 'bulb', 'what is left out stays');
+  assert.equal((await send('/api/outstanding')).data.tasks.find((t) => t.id === task.id).icon, 'bulb');
+  assert.equal((await update({ icon: 'star' })).icon, 'star');
+  assert.equal((await update({ icon: null })).icon, null);
+  assert.equal((await send('/api/tasks', 'POST', { name: 'Plain' })).data.task.icon, null);
+  await send(`/api/tasks/${task.id}`, 'DELETE');
+});
