@@ -45,7 +45,7 @@ export async function googleRoute(request, env, ctx, me, path) {
   if (path === '/api/google/key' && method === 'PUT') return setKey(request, env, me);
   if (path === '/api/google/connect' && method === 'POST') return connect(request, env, me);
   if (path === '/api/google/callback' && method === 'GET') return connected(request, env, ctx, me);
-  if (path === '/api/google/calendar' && method === 'GET') return json({ found: await appointments(env, me) });
+  if (path === '/api/google/calendar' && method === 'GET') return json(await calendar(env, me));
   if (path === '/api/google/calendar' && method === 'POST') return takeAppointment(request, env, ctx, me);
   if (path === '/api/google/sync' && method === 'POST') {
     await syncSpace(env, me.space.id, true);
@@ -144,9 +144,14 @@ export const areaOf = (title) => (DENTAL.test(title) ? 'dental' : MEDICAL.test(t
 
 // The coming year's events on their main calendar that look like appointments: [{ event, title, day, area }], the
 // next one of each. A repeating event counts once. Ones already taken follow their event's day.
-async function appointments(env, me) {
+const appointments = async (env, me) => (await calendar(env, me)).found;
+
+// { connected, found, added, skipped }: found are offered; added are on the Health page already, [{ ..., task }];
+// skipped are the ones they said no to. All three only hold events that are still in the calendar.
+async function calendar(env, me) {
+  const none = { connected: false, found: [], added: [], skipped: [] };
   const link = await env.DB.prepare('SELECT * FROM google_links WHERE person_id = ? AND space_id = ?').bind(me.id, me.space.id).first();
-  if (!link) return [];
+  if (!link) return none;
   let items;
   try {
     const call = await caller(env, link);
@@ -154,7 +159,7 @@ async function appointments(env, me) {
       timeMin: now(), timeMax: new Date(Date.now() + 366 * 864e5).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250',
     })}`));
   } catch (err) {
-    if (err instanceof GoogleError) return []; // said on the Settings page by the next sync
+    if (err instanceof GoogleError) return { ...none, connected: true }; // said on the Settings page by the next sync
     throw err;
   }
   const next = new Map();
@@ -172,13 +177,26 @@ async function appointments(env, me) {
   const moved = taken.filter((t) => next.has(t.google_event) && t.done_at && t.due_at && dayIn(t.due_at, t.zone ?? 'UTC') !== next.get(t.google_event).day)
     .map((t) => env.DB.prepare('UPDATE tasks SET due_at = ? WHERE id = ?').bind(startOf(next.get(t.google_event).day, t.zone ?? 'UTC'), t.id));
   if (moved.length) await env.DB.batch(moved);
-  const known = new Set([...taken.map((t) => t.google_event), ...skipped.map((s) => s.event)]);
-  return [...next.values()].filter((a) => !known.has(a.event)).sort((a, b) => a.day.localeCompare(b.day));
+  const tasks = new Map(taken.map((t) => [t.google_event, t.id]));
+  const no = new Set(skipped.map((s) => s.event));
+  const all = [...next.values()].sort((a, b) => a.day.localeCompare(b.day));
+  return {
+    connected: true,
+    found: all.filter((a) => !tasks.has(a.event) && !no.has(a.event)),
+    added: all.filter((a) => tasks.has(a.event)).map((a) => ({ ...a, task: tasks.get(a.event) })),
+    skipped: all.filter((a) => !tasks.has(a.event) && no.has(a.event)),
+  };
 }
 
-// { event, area } makes the appointment on the Health page; { event, skip: true } never offers it again.
+// { event, area } makes the appointment on the Health page; { event, skip: true } stops offering it;
+// { event, again: true } offers it again.
 async function takeAppointment(request, env, ctx, me) {
-  const { event, area, skip, zone } = await body(request);
+  const { event, area, skip, again, zone } = await body(request);
+  if (again) {
+    // Said no before: offer it again.
+    await env.DB.prepare('DELETE FROM google_skipped WHERE person_id = ? AND event = ?').bind(me.id, String(event)).run();
+    return json({ ok: true });
+  }
   const found = (await appointments(env, me)).find((a) => a.event === event);
   if (!found) throw new HttpError(404, 'That event is no longer in your calendar');
   if (skip) {
