@@ -1,4 +1,4 @@
-// Swiping a row left or right, or holding it, does something with it. What each does is chosen in Settings,
+// A row has no buttons: swiping it left or right, or holding it, does something with it, and its menu has the rest. What each does is chosen in Settings,
 // under Gestures, and kept on this device. While a row is swiped the action shows behind it, as in Gmail.
 import { esc, ico } from './util.js';
 
@@ -13,20 +13,22 @@ export const ACTIONS = {
     off: ['off', 'Take off the list', 'stop'],
     nudge: ['bell', 'Nudge the others', 'warm'],
     select: ['select', 'Select', 'calm'],
+    menu: ['menu', 'Show the menu', 'calm'],
     none: ['', 'Nothing', ''],
   },
   task: {
     done: ['check', 'Done, or not done', 'go'],
     edit: ['edit', 'Edit', 'calm'],
     nudge: ['bell', 'Nudge the others', 'warm'],
+    menu: ['menu', 'Show the menu', 'calm'],
     none: ['', 'Nothing', ''],
   },
 };
 const WAYS = { right: 'Swipe right', left: 'Swipe left', hold: 'Hold' };
 const KINDS = { item: 'An item on a list', task: 'A task' };
 export const DEFAULTS = {
-  item: { right: 'got', left: 'edit', hold: 'select' },
-  task: { right: 'done', left: 'edit', hold: 'none' },
+  item: { right: 'got', left: 'edit', hold: 'menu' },
+  task: { right: 'done', left: 'edit', hold: 'menu' },
 };
 
 // What was chosen, with the usual action wherever nothing valid was.
