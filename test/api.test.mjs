@@ -76,6 +76,7 @@ test('tasks, and everything outstanding', async () => {
   const { id: food } = await add('Rice');
   await send(`/api/items/${food}/need`, 'PUT', { needed: true, places: ['Home'] });
   const now = (await send('/api/outstanding')).data;
+  assert.deepEqual(now.places, ['Home', 'Lake house'], 'the places, for the Android widget to choose from');
   assert.equal(now.count, before.count + 2);
   assert.ok(now.tasks.some((t) => t.id === task.id));
   assert.deepEqual(now.food.find((i) => i.id === food).places, ['Home']);

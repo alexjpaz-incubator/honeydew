@@ -3,4 +3,5 @@
     <color name="surface">#1E241B</color>
     <color name="text">#EDF2E8</color>
     <color name="accent">#B5D98F</color>
+    <color name="surface_clear">#A61E241B</color>
 </resources>

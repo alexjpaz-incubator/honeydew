@@ -2,7 +2,7 @@
 
 For Android 10 and later: the Honeydew web app full screen, with what a web page can't do:
 
-- **Widget**: how many things are left, and as many of them as fit. Open tasks come first, then things to get.
+- **Widget**: how many things are left, and as many of them as fit. Open tasks come first, then things to get. Each widget has its own settings (hold it, then tap its settings button): everything, tasks only or things to get only; one place or all; small, normal or large text; and a background that lets the wallpaper show through. A task's badge shows on its row.
 - **Daily reminder**: a notification at about 9 AM if anything is left. It stays up to date while it shows
   and goes away when the list is empty. To change the time, hold the app icon and pick **Reminder time**.
 - **Nudges, and things others add**: native notifications, at once. Tapping one opens the page it is about.
