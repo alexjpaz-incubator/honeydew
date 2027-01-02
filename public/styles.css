@@ -329,6 +329,15 @@ h1 a[aria-current] { background: var(--soft); }
 #home .rows a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 10px; color: inherit; text-decoration: none; }
 #home .rows a + a { border-top: 1px solid var(--line); }
 #home .rows .ico { flex: none; width: 22px; height: 22px; color: var(--accent); }
+#home .rows .ico.pc-green { color: #5fa84a; }
+#home .rows .ico.pc-blue { color: #4c8dff; }
+#home .rows .ico.pc-orange { color: #ef8a2b; }
+#home .rows .ico.pc-purple { color: #9b6bdf; }
+#home .rows .ico.pc-teal { color: #1aa89a; }
+#home .rows .ico.pc-pink { color: #e0559b; }
+#home .rows .ico.pc-yellow { color: #d9a521; }
+#home .rows .ico.pc-red { color: #e5544f; }
+#home .rows .ico.pc-gray { color: #8a9484; }
 #home .rows .badge { width: 26px; height: 26px; margin: 0 -2px; border-radius: 8px; }
 #home .rows .badge .ico { width: 18px; height: 18px; }
 #home .rows .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; }
@@ -432,3 +441,19 @@ dialog .chips:not(.badges) .chip { flex: none; white-space: nowrap; }
 #health .offers li { display: flex; align-items: center; gap: 6px; padding: 6px 10px; }
 #health .offers .text { flex: 1; min-width: 0; }
 #health .offers .btn { min-height: 38px; padding: 0 10px; }
+
+/* ---------- the dashboard's calendar ---------- */
+.cal { margin-top: 10px; padding: 6px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.cal-head { display: flex; align-items: center; }
+.cal-head button { display: grid; place-items: center; min-width: 40px; min-height: 36px; border: 0; background: none; color: var(--accent); }
+.cal-head .cal-title { flex: 1; color: var(--text); font-weight: 600; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.cal-grid b { padding: 2px 0; color: var(--muted); font-size: .75rem; font-weight: 400; }
+.cal-grid button { position: relative; min-height: 34px; padding: 2px 0 10px; border: 0; border-radius: 10px; background: none; font-size: .9rem; }
+.cal-grid .past { color: var(--muted); }
+.cal-grid .today { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; }
+.cal-grid [aria-pressed=true] { background: var(--soft); color: var(--accent); }
+.cal-grid .dots { position: absolute; left: 50%; bottom: 4px; display: flex; gap: 2px; width: auto; transform: translateX(-50%); }
+.cal-grid .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.cal-grid .dots i.health { background: #e5544f; }
+#home .cal + .rows .none { margin: 0; padding: 10px; color: var(--muted); }

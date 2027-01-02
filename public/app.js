@@ -7,7 +7,7 @@ import { findPhoto } from './finder.js';
 import { drawGame, loadGame, openRewards, playing, scores, startGame, takeGame, worthChips, worthPart } from './game.js';
 import { ACTIONS, gestures, swipeRows, swipesRow } from './gestures.js';
 import { AREAS, KINDS, healthPage, healthTasks, localDay } from './health.js';
-import { dashboard } from './home.js';
+import { calendarTap, dashboard } from './home.js';
 import { openInvite } from './join.js';
 import { canNudge, inSettings, nudge, openSpace, startPeople } from './people.js';
 import { placeIco } from './places.js';
@@ -377,9 +377,12 @@ function doAct(act, id) {
 }
 
 // A place on the dashboard opens the lists for that place.
-$('home').addEventListener('click', (e) => { const at = e.target.closest('[data-place]'); if (at) filter = at.dataset.place; });
+$('home').addEventListener('click', (e) => {
+  const at = e.target.closest('[data-place]');
+  if (at) filter = at.dataset.place;
+  if (calendarTap(e)) draw();
+});
 
-// On the Health page: add one, mark it done, switch between 30 and 90 days, or move its day.
 // Appointments in their Google Calendar that could go on the Health page. Asked for when the page is shown, at most
 // every few minutes; the page is drawn again when the answer is in. Without Google connected there are none.
 let found = [];
@@ -392,6 +395,8 @@ function lookInCalendar() {
   return found;
 }
 
+// On the Health page: take an appointment from the calendar, add one, mark it done, switch between 30 and 90 days,
+// or move its day.
 $('health').addEventListener('click', (e) => {
   const offer = e.target.closest('[data-take], [data-skip]');
   if (offer) {
