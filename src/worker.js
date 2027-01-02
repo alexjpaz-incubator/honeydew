@@ -4,7 +4,8 @@ import { BADGES } from './badges.js';
 import { WORTH, gameRoute } from './game.js';
 import { HttpError, body, cleanName, json } from './http.js';
 import { peopleRoute, tellAdded } from './people.js';
-import { bringBack, comesBack, knownZone, startOf } from './repeat.js';
+import { googleRoute, syncSoon, syncSpace } from './google.js';
+import { bringBack, comesBack, knownZone, nextTime, startOf } from './repeat.js';
 import { creditOf, photosRoute } from './photos.js';
 import { enter, joinRoute, spacesRoute } from './spaces.js';
 import { findProducts, suggestName } from './vision.js';
@@ -69,20 +70,20 @@ async function route(request, env, ctx, me) {
     if (method === 'DELETE') return deleteList(env, space, Number(m[1]));
   }
   if (path === '/api/tasks') {
-    if (method === 'GET') return listTasks(env, space);
-    if (method === 'POST') return addTask(request, env, ctx, me);
+    if (method === 'GET') return listTasks(env, ctx, space);
+    if (method === 'POST') return toGoogle(env, ctx, space, await addTask(request, env, ctx, me));
   }
   if ((m = path.match(/^\/api\/tasks\/(\d+)$/))) {
-    if (method === 'PUT') return updateTask(request, env, me, Number(m[1]));
-    if (method === 'DELETE') return deleteTask(env, space, Number(m[1]));
+    if (method === 'PUT') return toGoogle(env, ctx, space, await updateTask(request, env, me, Number(m[1])));
+    if (method === 'DELETE') return toGoogle(env, ctx, space, await deleteTask(env, space, Number(m[1])));
   }
-  if (path === '/api/outstanding' && method === 'GET') return outstanding(env, space);
+  if (path === '/api/outstanding' && method === 'GET') return outstanding(env, ctx, space);
   if (path === '/api/suggest-name' && method === 'POST') return suggest(request, env);
   if (path === '/api/identify' && method === 'POST') return identify(request, env, space);
   if ((m = path.match(/^\/photos\/([\w.-]+)$/)) && method === 'GET') return servePhoto(env, space, m[1]);
 
   const other = await spacesRoute(request, env, me, path) ?? await peopleRoute(request, env, me, path) ?? await photosRoute(request, env, me, path)
-    ?? await gameRoute(request, env, ctx, me, path);
+    ?? await gameRoute(request, env, ctx, me, path) ?? await googleRoute(request, env, ctx, me, path);
   if (other) return other;
 
   throw new HttpError(404, 'Not found');
@@ -278,7 +279,14 @@ function waitFor(due, zone, doneAt) {
   return at > new Date().toISOString() ? { done_at: doneAt ?? new Date().toISOString(), due_at: at } : { done_at: null, due_at: at };
 }
 
-async function listTasks(env, space) {
+// After a task changed here, its twin in Google Tasks follows, without holding up the answer.
+function toGoogle(env, ctx, space, response) {
+  ctx.waitUntil(syncSpace(env, space.id, true));
+  return response;
+}
+
+async function listTasks(env, ctx, space) {
+  await syncSoon(env, ctx, space.id);
   await bringBack(env, space);
   const { results } = await env.DB.prepare(`${TASKS} WHERE tasks.space_id = ? ORDER BY tasks.created_at, tasks.id`).bind(space.id).all();
   return json({ tasks: results.map((row) => view(space, row)), places: space.places, looks: space.looks, space: space.id });
@@ -299,9 +307,6 @@ function repeatMonths(v) {
   if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= MAX_REPEAT_MONTHS)) throw new HttpError(400, `repeat_months must be 1 to ${MAX_REPEAT_MONTHS}, or null`);
   return v;
 }
-
-// When a task that was done at doneAt comes back, or null if it doesn't repeat.
-const nextTime = (doneAt, days, months, zone) => (days ? comesBack(doneAt, days, zone ?? 'UTC') : months ? comesBack(doneAt, 0, zone ?? 'UTC', months) : null);
 
 function worth(v) {
   if (!WORTH.includes(v)) throw new HttpError(400, `points must be one of ${WORTH.join(', ')}`);
@@ -365,7 +370,8 @@ async function deleteTask(env, space, id) {
 
 // Everything still to get or do, oldest first, in one small answer for the Android widget and reminders.
 // "food" is any item; the installed Android app reads it by that name.
-async function outstanding(env, space) {
+async function outstanding(env, ctx, space) {
+  await syncSoon(env, ctx, space.id);
   await bringBack(env, space);
   const [food, tasks] = await env.DB.batch([
     env.DB.prepare(`SELECT i.id, i.name, i.photo, i.places, i.needed_at, l.name AS list FROM items i LEFT JOIN lists l ON l.id = i.list_id

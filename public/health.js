@@ -38,8 +38,15 @@ const byDay = (a, b) => (a.done_at ? a.due_at ?? '9' : '0').localeCompare(b.done
 
 export const healthTasks = (tasks) => tasks.filter((t) => AREAS[t.area]).sort(byDay);
 
-export function healthPage(tasks) {
-  return Object.entries(AREAS).map(([area, title]) => {
+// found: appointments seen in their Google Calendar that aren't here yet, [{ event, title, day, area }].
+const offers = (found) => (found.length ? `<h2>From your Google Calendar</h2><ul class="rows offers">${found.map((a) => `<li>
+    <span class="text"><span class="name">${esc(a.title)}</span><span class="where">${esc(when(`${a.day}T12:00`))}</span></span>
+    ${Object.entries(AREAS).map(([area, title]) => `<button type="button" class="btn ${area === a.area ? 'primary' : ''}" data-take="${esc(a.event)}" data-area="${area}" aria-label="Add ${esc(a.title)} to ${title}">${title}</button>`).join('')}
+    <button type="button" class="btn" data-skip="${esc(a.event)}" aria-label="Don't add ${esc(a.title)}">No</button>
+  </li>`).join('')}</ul>` : '');
+
+export function healthPage(tasks, found = []) {
+  return offers(found) + Object.entries(AREAS).map(([area, title]) => {
     const mine = healthTasks(tasks).filter((t) => t.area === area);
     return `<h2>${title}</h2>${Object.entries(KINDS).map(([kind, k]) => {
       const list = mine.filter((t) => !!t.repeat_days === (kind === 'refill'));
