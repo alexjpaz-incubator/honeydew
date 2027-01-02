@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BADGES } from '../src/badges.js';
+import { EMOJI, withEmoji, withoutEmoji } from '../src/emoji.js';
 
 test('every badge is drawn on the page, named for screen readers, and drawn in the Android app', async () => {
   const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -18,4 +19,12 @@ test('every badge is drawn on the page, named for screen readers, and drawn in t
     assert.ok(existsSync(new URL(`../android/app/src/main/res/drawable/badge_${name}.xml`, import.meta.url)), `${name} has no Android drawable`);
     assert.ok(widget.includes(`case "${name}" -> R.drawable.badge_${name};`), `${name} is not shown by the Android widget`);
   }
+});
+
+test('every badge has an emoji for Google, which comes off a title again', () => {
+  assert.deepEqual(Object.keys(EMOJI), BADGES);
+  for (const name of BADGES) assert.equal(withoutEmoji(withEmoji('Fix the gate', name)), 'Fix the gate', name);
+  assert.equal(withEmoji('Fix the gate', null), 'Fix the gate');
+  assert.equal(withoutEmoji('🎉'), '🎉', 'a title that is only an emoji stays');
+  assert.equal(withoutEmoji('3 things'), '3 things');
 });
