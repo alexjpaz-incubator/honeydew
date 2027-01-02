@@ -135,6 +135,12 @@ main .rows .nudge .ico { width: 22px; height: 22px; }
 .check span { display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--accent); border-radius: 50%; color: transparent; font-weight: 700; }
 .check[aria-checked=true] span { background: var(--accent); color: var(--on-accent); }
 .rows .open.task { min-height: 40px; }
+.badge { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--soft); color: var(--accent); }
+.badge .ico { width: 20px; height: 20px; }
+.finished .badge { opacity: .5; }
+.badges { gap: 6px; }
+.badges .chip { justify-content: center; width: 40px; min-height: 40px; padding: 0; border-radius: 10px; }
+.badges .ico { width: 22px; height: 22px; }
 .finished .name { color: var(--muted); text-decoration: line-through; }
 .got .photo { opacity: .5; }
 .got .name { color: var(--muted); text-decoration: line-through; }
