@@ -390,3 +390,27 @@ dialog .chips:not(.badges) .chip { flex: none; white-space: nowrap; }
 #preview:not([hidden]) ~ .photo-row .ico { margin: 0; }
 #credit { clear: both; margin: 0; font-size: .8rem; }
 #editor-form label[for=name] { clear: both; }
+
+/* ---------- place icons ---------- */
+.pc-green { color: #5fa84a; }
+.pc-blue { color: #4c8dff; }
+.pc-orange { color: #ef8a2b; }
+.pc-purple { color: #9b6bdf; }
+.pc-teal { color: #1aa89a; }
+.pc-pink { color: #e0559b; }
+.pc-yellow { color: #d9a521; }
+.pc-red { color: #e5544f; }
+.pc-gray { color: #8a9484; }
+.chip[aria-pressed=true] > .ico[class*=pc-], .finished .ico[class*=pc-] { color: inherit; }
+#space-looks { margin-top: 18px; }
+#space-looks h3 { margin: 0 0 6px; font-size: .95rem; }
+.look { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-weight: 600; text-align: left; }
+.look + .look, .look-pick + .look { margin-top: 6px; }
+.look > .ico { width: 26px; height: 26px; }
+.look .hint { margin: 0 0 0 auto; font-weight: 400; }
+.look-pick { padding: 10px 0 6px; }
+.look-pick .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.look-pick button { display: grid; place-items: center; min-height: 46px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.look-pick button .ico { width: 26px; height: 26px; }
+.look-pick button[aria-pressed=true] { border: 2px solid currentColor; background: var(--soft); }
+.look-pick .dot { width: 24px; height: 24px; border-radius: 50%; background: currentColor; }

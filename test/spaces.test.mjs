@@ -1,7 +1,7 @@
 // Nobody sees or changes another household's things.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { startApp } from './app.mjs';
 
@@ -202,5 +202,46 @@ test('the migration keeps what was there', () => {
     assert.equal(db.prepare('SELECT owner_id FROM spaces').get().owner_id, people.length ? 1 : null);
     assert.equal(db.prepare('SELECT count(*) AS n FROM members').get().n, people.length);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  }
+});
+
+test('each place has an icon and a color, which its owner can change', async () => {
+  const looks = async (who) => (await who('/api/items')).data.looks;
+  // Until one is chosen: a house, in a color of its own.
+  assert.deepEqual(await looks(ann), { Home: { icon: 'home', color: 'green' }, 'Lake house': { icon: 'home', color: 'blue' } });
+  assert.equal((await ann('/api/space', 'PUT', { looks: { 'Lake house': { icon: 'cabin', color: 'teal' } } })).status, 200);
+  assert.deepEqual((await looks(ann))['Lake house'], { icon: 'cabin', color: 'teal' });
+  for (const path of ['/api/tasks', '/api/outstanding']) assert.deepEqual((await ann(path)).data.looks, await looks(ann), path);
+  assert.deepEqual((await ann('/api/people')).data.space.looks, await looks(ann));
+
+  assert.equal((await ann('/api/space', 'PUT', { looks: { Mars: { icon: 'home', color: 'red' } } })).status, 400);
+  assert.equal((await ann('/api/space', 'PUT', { looks: { Home: { icon: 'rocket', color: 'red' } } })).status, 400);
+  assert.equal((await ann('/api/space', 'PUT', { looks: { Home: { icon: 'home', color: 'mauve' } } })).status, 400);
+
+  // Taking a place away leaves the others as they look, and it comes back as a house.
+  assert.equal((await ann('/api/space', 'PUT', { places: ['Lake house'] })).status, 200);
+  assert.deepEqual(await looks(ann), { 'Lake house': { icon: 'cabin', color: 'teal' } });
+  assert.equal((await ann('/api/space', 'PUT', { places: ['Home', 'Lake house'] })).status, 200);
+  assert.deepEqual(await looks(ann), { Home: { icon: 'home', color: 'green' }, 'Lake house': { icon: 'cabin', color: 'teal' } });
+});
+
+test('every place icon and color is on the page and in the Android app', async () => {
+  const { PLACE_COLORS, PLACE_ICONS } = await import('../src/places.js');
+  const named = await import('../public/places.js');
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const page = read('../public/index.html');
+  assert.deepEqual([...page.matchAll(/<symbol id="i-place-([a-z]+)"/g)].map((m) => m[1]), PLACE_ICONS);
+  assert.deepEqual(Object.keys(named.PLACE_ICONS), PLACE_ICONS);
+  assert.deepEqual(Object.keys(named.PLACE_COLORS), PLACE_COLORS);
+  const styles = read('../public/styles.css');
+  const android = read('../android/app/src/main/java/com/agentjpaz/honeydew/Places.java');
+  for (const color of PLACE_COLORS) {
+    const [, hex] = styles.match(new RegExp(`\\.pc-${color} \\{ color: #([0-9a-f]{6}); \\}`)) ?? [];
+    assert.ok(hex, color);
+    assert.ok(android.includes(`0xFF${hex.toUpperCase()}`), `${color} is the same color in the Android app`);
+  }
+  for (const icon of PLACE_ICONS) {
+    assert.ok(existsSync(new URL(`../android/app/src/main/res/drawable/place_${icon}.xml`, import.meta.url)), icon);
+    if (icon !== 'home') assert.ok(android.includes(`case "${icon}": return R.drawable.place_${icon};`), icon);
   }
 });
