@@ -223,6 +223,7 @@
       <a href="#all" data-view="all"><svg class="ico" aria-hidden="true"><use href="#i-items"/></svg>Items</a>
       <a href="#list" data-view="list"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Lists <span class="count" id="food-count" hidden></span></a>
       <a href="#tasks" data-view="tasks"><svg class="ico" aria-hidden="true"><use href="#i-tasks"/></svg>Tasks <span class="count" id="task-count" hidden></span></a>
+      <a href="#health" data-view="health" class="small" aria-label="Health: refills and appointments"><svg class="ico" aria-hidden="true"><use href="#i-badge-doctor"/></svg><span class="wide">Health</span> <span class="count" id="health-count" hidden></span></a>
     </nav>
     <button type="button" id="people-open" aria-label="Settings: people, notifications and the rest"><svg class="ico" aria-hidden="true"><use href="#i-people"/></svg></button>
   </header>
@@ -310,6 +311,9 @@
 
   <!-- The dashboard, opened by the melon at "#home" (home.js). -->
   <div id="home" hidden></div>
+
+  <!-- Refills and appointments, at "#health" (health.js). -->
+  <div id="health" hidden></div>
 
   <!-- What a swipe will do, drawn behind the row being swiped (gestures.js). -->
   <div id="swipe-hint" hidden></div>
@@ -432,6 +436,11 @@
       <h3 id="task-again"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg>Repeats</h3>
       <div id="task-repeat" class="chips" role="group" aria-labelledby="task-again"></div>
       <p class="hint">It comes back this long after someone does it.</p>
+      <label for="task-day">Comes up on (optional)</label>
+      <input type="date" id="task-day">
+      <p class="hint">It waits until that day: the next refill, or an appointment.</p>
+      <h3 id="task-area-title"><svg class="ico" aria-hidden="true"><use href="#i-badge-heart"/></svg>Health page</h3>
+      <div id="task-area" class="chips" role="group" aria-labelledby="task-area-title"></div>
       <h3 id="task-worth-title" class="game-part"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg>Worth</h3>
       <div id="task-worth" class="chips game-part" role="group" aria-labelledby="task-worth-title"></div>
       <p id="task-status" role="status"></p>

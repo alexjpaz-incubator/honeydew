@@ -5,6 +5,7 @@ import { startBatch } from './batch.js';
 import { findPhoto } from './finder.js';
 import { drawGame, loadGame, openRewards, playing, scores, startGame, takeGame, worthChips, worthPart } from './game.js';
 import { gestures, swipeRows, swipesRow } from './gestures.js';
+import { AREAS, KINDS, healthPage, healthTasks, localDay } from './health.js';
 import { dashboard } from './home.js';
 import { openInvite } from './join.js';
 import { canNudge, inSettings, nudge, nudgeButton, openSpace, startPeople } from './people.js';
@@ -23,7 +24,7 @@ let filter = ''; // a place, on the To get and Tasks views
 let group = ''; // a tag, on the Items and Lists views
 let selected = null; // a Set of item ids while selecting several
 
-const view = () => ({ '#list': 'list', '#tasks': 'tasks', '#home': 'home' })[location.hash] ?? (inSettings() ? 'settings' : 'all');
+const view = () => ({ '#list': 'list', '#tasks': 'tasks', '#home': 'home', '#health': 'health' })[location.hash] ?? (inSettings() ? 'settings' : 'all');
 const find = (id) => items.find((i) => i.id === Number(id));
 const findTask = (id) => tasks.find((t) => t.id === Number(id));
 const keepTask = (task) => { tasks = tasks.map((t) => (t.id === task.id ? task : t)); };
@@ -183,7 +184,7 @@ function redraw() {
     if (a.dataset.view === now) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
-  for (const [id, n] of [['food-count', needed.length], ['task-count', todo.length]]) {
+  for (const [id, n] of [['food-count', needed.length], ['task-count', todo.length], ['health-count', healthTasks(todo).length]]) {
     $(id).hidden = !n;
     $(id).textContent = n;
   }
@@ -191,7 +192,11 @@ function redraw() {
   document.body.classList.toggle('in-home', now === 'home');
   $('home').hidden = now !== 'home';
   $('home-open').toggleAttribute('aria-current', now === 'home');
-  if (now === 'home') $('home').innerHTML = `<h2>${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}</h2>${dashboard({ items, lists, tasks, places, listOf, scores: scores() })}`;
+  if (now === 'home') $('home').innerHTML = `<h2>${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}</h2>${dashboard({ items, lists, tasks, places, listOf, scores: scores(), health: healthTasks(tasks) })}`;
+  // The Health page: refills and appointments.
+  document.body.classList.toggle('in-health', now === 'health');
+  $('health').hidden = now !== 'health';
+  if (now === 'health' && !$('health').contains(document.activeElement?.matches?.('input') ? document.activeElement : null)) $('health').innerHTML = healthPage(tasks);
   $('add-photo').toggleAttribute('hidden', now === 'tasks');
   $('add-plus').toggleAttribute('hidden', now !== 'tasks');
   $('add').ariaLabel = $('add').title = now === 'tasks' ? 'Add task' : 'Add item';
@@ -371,6 +376,30 @@ function doAct(act, id) {
 
 // A place on the dashboard opens the lists for that place.
 $('home').addEventListener('click', (e) => { const at = e.target.closest('[data-place]'); if (at) filter = at.dataset.place; });
+
+// On the Health page: add one, mark it done, switch between 30 and 90 days, or move its day.
+$('health').addEventListener('click', (e) => {
+  const add = e.target.closest('[data-add]')?.dataset.add;
+  if (add) {
+    const [area, kind] = add.split(':');
+    openTask(null, { area, repeat: KINDS[kind].repeat, icon: KINDS[kind].icons[area] });
+    return;
+  }
+  const id = e.target.closest('[data-id]')?.dataset.id;
+  if (!id) return;
+  const rotation = Number(e.target.closest('[data-rotation]')?.dataset.rotation);
+  if (rotation) { changeTask(id, { repeat_days: rotation }); return; }
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act) doAct(act, id);
+});
+$('health').addEventListener('change', (e) => {
+  const id = e.target.closest('[data-id]')?.dataset.id;
+  if (id && e.target.matches('[data-day]') && e.target.value) changeTask(id, { due: e.target.value });
+});
+function changeTask(id, json) {
+  save(`/api/tasks/${id}`, { ...json, zone: ZONE });
+  saving.then(load);
+}
 
 $('filters').addEventListener('click', (e) => {
   const button = e.target.closest('[data-filter]');
@@ -807,8 +836,12 @@ const badgeOf = (t) => (BADGES[t.icon] ? `<span class="badge" role="img" aria-la
 
 let editingTask = null; // { id, places, repeat, points, icon }: id is missing for a new task
 
-function openTask(task) {
-  editingTask = { id: task?.id, places: task?.places ?? (filter ? [filter] : []), repeat: task?.repeat_days ?? null, points: task?.points ?? 10, icon: task?.icon ?? null };
+// preset: what a new task starts with, { area, repeat, icon }, from the Health page.
+function openTask(task, preset = {}) {
+  const day = task?.done_at && task.due_at ? localDay(task.due_at) : '';
+  editingTask = { id: task?.id, places: task?.places ?? (filter ? [filter] : []), repeat: task ? task.repeat_days : preset.repeat ?? null, points: task?.points ?? 10,
+    icon: task ? task.icon : preset.icon ?? null, area: task ? task.area : preset.area ?? null, day };
+  $('task-day').value = day;
   $('task-title').textContent = task ? 'Edit task' : 'Add task';
   $('task-name').value = task?.name ?? '';
   $('task-delete').hidden = !task;
@@ -819,6 +852,7 @@ function openTask(task) {
   drawBadges();
   $('task-badge').scrollTop = 0;
   drawRepeat();
+  drawArea();
   drawWorth();
   $('task-editor').showModal();
 }
@@ -853,7 +887,7 @@ $('task-badge').addEventListener('click', (e) => {
 function drawRepeat() {
   const now = editingTask.repeat;
   // Claude can set any number of days, so what is set is offered too.
-  const days = [...new Set([1, 2, 3, 7, 14, 30, ...(now ? [now] : [])])].sort((a, b) => a - b);
+  const days = [...new Set([1, 2, 3, 7, 14, 30, 90, ...(now ? [now] : [])])].sort((a, b) => a - b);
   $('task-repeat').innerHTML = chip("Doesn't repeat", !now, 'data-days=""') + days.map((n) => chip(repeatText(n), n === now, `data-days="${n}"`)).join('');
 }
 $('task-repeat').addEventListener('click', (e) => {
@@ -862,6 +896,17 @@ $('task-repeat').addEventListener('click', (e) => {
   editingTask.repeat = Number(days) || null;
   drawRepeat();
   $('task-repeat').querySelector('[aria-pressed=true]').focus();
+});
+
+const drawArea = () => {
+  $('task-area').innerHTML = chip('Not on it', !editingTask.area, 'data-area=""') + Object.entries(AREAS).map(([area, label]) => chip(label, area === editingTask.area, `data-area="${area}"`)).join('');
+};
+$('task-area').addEventListener('click', (e) => {
+  const area = e.target.closest('[data-area]')?.dataset.area;
+  if (area === undefined) return;
+  editingTask.area = area || null;
+  drawArea();
+  $('task-area').querySelector('[aria-pressed=true]').focus();
 });
 
 const drawWorth = () => { $('task-worth').innerHTML = worthChips(editingTask.points); };
@@ -886,9 +931,12 @@ $('task-form').addEventListener('submit', async (e) => {
   const mine = editingTask;
   const name = $('task-name').value.trim();
   if (!name) { $('task-name').value = ''; $('task-name').reportValidity(); return; }
+  // Only a day that was changed is sent. Taking the day away means it needs doing now.
+  const day = $('task-day').value;
+  const due = day === mine.day ? {} : { due: day || localDay(Date.now()) };
   $('task-save').disabled = true;
   try {
-    await api(mine.id ? `/api/tasks/${mine.id}` : '/api/tasks', { method: mine.id ? 'PUT' : 'POST', json: { name, places: mine.places, repeat_days: mine.repeat, points: mine.points, icon: mine.icon, zone: ZONE } });
+    await api(mine.id ? `/api/tasks/${mine.id}` : '/api/tasks', { method: mine.id ? 'PUT' : 'POST', json: { name, places: mine.places, repeat_days: mine.repeat, points: mine.points, icon: mine.icon, area: mine.area, ...due, zone: ZONE } });
     if (editingTask === mine) $('task-editor').close();
     toast(`Saved ${name}`);
   } catch (err) {

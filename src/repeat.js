@@ -17,6 +17,14 @@ export function comesBack(from, days, zone) {
   return new Date(midnight - offset(zone, guess)).toISOString(); // again, as the clocks may change that day
 }
 
+/** The midnight that starts a day given as yyyy-mm-dd, in a time zone, as an ISO time. */
+export function startOf(day, zone) {
+  const [y, m, d] = day.split('-').map(Number);
+  const midnight = Date.UTC(y, m - 1, d);
+  const guess = midnight - offset(zone, midnight);
+  return new Date(midnight - offset(zone, guess)).toISOString();
+}
+
 /** The zone if it is one, or undefined. */
 export function knownZone(zone) {
   if (typeof zone !== 'string') return undefined;

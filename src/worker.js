@@ -4,7 +4,7 @@ import { BADGES } from './badges.js';
 import { WORTH, gameRoute } from './game.js';
 import { HttpError, body, cleanName, json } from './http.js';
 import { peopleRoute, tellAdded } from './people.js';
-import { bringBack, comesBack, knownZone } from './repeat.js';
+import { bringBack, comesBack, knownZone, startOf } from './repeat.js';
 import { creditOf, photosRoute } from './photos.js';
 import { enter, joinRoute, spacesRoute } from './spaces.js';
 import { findProducts, suggestName } from './vision.js';
@@ -257,6 +257,26 @@ const TASKS = `SELECT tasks.*, c.done_at AS last_done_at, people.name AS last_do
   LEFT JOIN completions c ON c.id = (SELECT max(id) FROM completions WHERE task_id = tasks.id)
   LEFT JOIN people ON people.id = c.person_id`;
 
+const AREAS = ['medical', 'dental'];
+function area(v) {
+  if (v !== null && !AREAS.includes(v)) throw new HttpError(400, `area must be one of ${AREAS.join(', ')}, or null`);
+  return v;
+}
+
+// A day as yyyy-mm-dd that exists, within ten years either way.
+function day(v) {
+  const time = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(`${v}T00:00:00Z`) : NaN;
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== v || Math.abs(time - Date.now()) > 3660 * 864e5) throw new HttpError(400, 'due must be a day, as yyyy-mm-dd');
+  return v;
+}
+
+// A task with a day set waits until that day starts, like a repeating task that was done: { done_at, due_at }.
+// A day that has come needs doing now.
+function waitFor(due, zone, doneAt) {
+  const at = startOf(day(due), zone ?? 'UTC');
+  return at > new Date().toISOString() ? { done_at: doneAt ?? new Date().toISOString(), due_at: at } : { done_at: null, due_at: at };
+}
+
 async function listTasks(env, space) {
   await bringBack(env, space);
   const { results } = await env.DB.prepare(`${TASKS} WHERE tasks.space_id = ? ORDER BY tasks.created_at, tasks.id`).bind(space.id).all();
@@ -279,20 +299,24 @@ function worth(v) {
   return v;
 }
 
+// due: a day, as yyyy-mm-dd. The task waits until then, such as the next refill or an appointment.
 async function addTask(request, env, ctx, me) {
   const { space } = me;
-  const { name, places = [], repeat_days: repeat = null, points = 10, icon = null, zone } = await body(request);
-  const { id } = await env.DB.prepare('INSERT INTO tasks (space_id, name, places, repeat_days, points, icon, zone) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id')
-    .bind(space.id, cleanName(name), placeList(space, places), repeatDays(repeat), worth(points), badge(icon), knownZone(zone) ?? null).first();
+  const { name, places = [], repeat_days: repeat = null, points = 10, icon = null, area: part = null, due = null, zone } = await body(request);
+  const where = knownZone(zone) ?? null;
+  const wait = due === null ? { done_at: null, due_at: null } : waitFor(due, where);
+  const { id } = await env.DB.prepare('INSERT INTO tasks (space_id, name, places, repeat_days, points, icon, area, done_at, due_at, zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+    .bind(space.id, cleanName(name), placeList(space, places), repeatDays(repeat), worth(points), badge(icon), area(part), wait.done_at, wait.due_at, where).first();
   tellAdded(request, env, ctx, me, 'tasks', [id]);
   return json({ task: view(space, await requireTask(env, space, id)) }, 201);
 }
 
-// Any of { name, places, repeat_days, points, icon, done }. What is left out stays as it is. zone is the time zone of the one asking.
+// Any of { name, places, repeat_days, points, icon, area, due, done }. What is left out stays as it is. due moves the day
+// a waiting task comes back, or makes it wait until that day. zone is the time zone of the one asking.
 // { done: false, undo: true } takes back that it was done. Without undo, a repeating task is only needed again early.
 async function updateTask(request, env, me, id) {
   const { space } = me;
-  const { name, places, repeat_days: repeat, points, icon, done, undo, zone } = await body(request);
+  const { name, places, repeat_days: repeat, points, icon, area: part, due: on, done, undo, zone } = await body(request);
   if (done !== undefined && typeof done !== 'boolean') throw new HttpError(400, 'done must be true or false');
   await bringBack(env, space);
   const old = await requireTask(env, space, id);
@@ -300,12 +324,13 @@ async function updateTask(request, env, me, id) {
   const where = knownZone(zone) ?? old.zone;
   const wasDone = old.done_at !== null;
   const isDone = done ?? wasDone;
-  const doneAt = isDone ? old.done_at ?? new Date().toISOString() : null;
+  let doneAt = isDone ? old.done_at ?? new Date().toISOString() : null;
   let due = isDone === wasDone ? old.due_at : null;
   if (isDone && (!wasDone || days !== old.repeat_days)) due = days ? comesBack(doneAt, days, where ?? 'UTC') : null;
-  const changes = [env.DB.prepare('UPDATE tasks SET name = ?, places = ?, repeat_days = ?, points = ?, icon = ?, done_at = ?, due_at = ?, zone = ? WHERE id = ?')
+  if (on !== undefined && on !== null && done === undefined) ({ done_at: doneAt, due_at: due } = waitFor(on, where, old.done_at));
+  const changes = [env.DB.prepare('UPDATE tasks SET name = ?, places = ?, repeat_days = ?, points = ?, icon = ?, area = ?, done_at = ?, due_at = ?, zone = ? WHERE id = ?')
     .bind(name === undefined ? old.name : cleanName(name), places === undefined ? old.places : placeList(space, places), days,
-      points === undefined ? old.points : worth(points), icon === undefined ? old.icon : badge(icon), doneAt, due, where, id)];
+      points === undefined ? old.points : worth(points), icon === undefined ? old.icon : badge(icon), part === undefined ? old.area : area(part), doneAt, due, where, id)];
   if (isDone && !wasDone) {
     // In game mode it earns the task's points, but once a day, so doing it over and over doesn't add up.
     changes.push(env.DB.prepare(`INSERT INTO completions (space_id, task_id, person_id, done_at, points)

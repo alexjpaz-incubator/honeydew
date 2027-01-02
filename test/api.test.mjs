@@ -244,3 +244,40 @@ test('a task can have a badge', async () => {
   assert.equal((await send('/api/tasks', 'POST', { name: 'Plain' })).data.task.icon, null);
   await send(`/api/tasks/${task.id}`, 'DELETE');
 });
+
+test('a task can wait for a day, and belong to the Health page', async () => {
+  const ahead = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+  const zone = 'America/New_York';
+  const made = await send('/api/tasks', 'POST', { name: 'Refill the vitamins', repeat_days: 30, area: 'medical', icon: 'pill', due: ahead(10), zone });
+  assert.equal(made.status, 201);
+  const { task } = made.data;
+  assert.equal(task.area, 'medical');
+  assert.ok(task.done_at, 'it waits');
+  assert.equal(new Date(task.due_at).toLocaleDateString('en-CA', { timeZone: zone }), ahead(10), 'until that day starts there');
+  assert.ok(!(await send('/api/outstanding')).data.tasks.some((t) => t.id === task.id), 'so it is not outstanding yet');
+
+  // Switching to 90 days counts from when it was last set going, and the day can be moved after.
+  const longer = (await send(`/api/tasks/${task.id}`, 'PUT', { repeat_days: 90, zone })).data.task;
+  assert.equal(longer.repeat_days, 90);
+  assert.ok(longer.due_at > task.due_at);
+  const moved = (await send(`/api/tasks/${task.id}`, 'PUT', { due: ahead(45), zone })).data.task;
+  assert.equal(new Date(moved.due_at).toLocaleDateString('en-CA', { timeZone: zone }), ahead(45));
+  assert.equal(moved.done_at, task.done_at);
+  assert.equal(moved.last_done_at, null, 'nobody did it');
+
+  // A day that has come makes it need doing, and doing it sets the next one by the rotation.
+  const now = (await send(`/api/tasks/${task.id}`, 'PUT', { due: ahead(-1), zone })).data.task;
+  assert.equal(now.done_at, null);
+  assert.ok((await send('/api/outstanding')).data.tasks.some((t) => t.id === task.id));
+  const done = (await send(`/api/tasks/${task.id}`, 'PUT', { done: true, zone })).data.task;
+  assert.ok(Math.abs(Date.parse(done.due_at) - Date.now() - 90 * 864e5) < 2 * 864e5);
+
+  // An appointment: no rotation, only a day. An ordinary task has no area.
+  const visit = (await send('/api/tasks', 'POST', { name: 'Dentist', area: 'dental', due: ahead(3), zone })).data.task;
+  assert.deepEqual([visit.area, visit.repeat_days, !!visit.done_at], ['dental', null, true]);
+  assert.equal((await send(`/api/tasks/${visit.id}`, 'PUT', { area: null })).data.task.area, null);
+  assert.equal((await send('/api/tasks', 'POST', { name: 'x', area: 'legal' })).status, 400);
+  assert.equal((await send('/api/tasks', 'POST', { name: 'x', due: '2027-02-31' })).status, 400);
+  assert.equal((await send(`/api/tasks/${visit.id}`, 'PUT', { due: 'soon' })).status, 400);
+  for (const id of [task.id, visit.id]) await send(`/api/tasks/${id}`, 'DELETE');
+});
