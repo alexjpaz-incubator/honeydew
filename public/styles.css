@@ -39,7 +39,7 @@ nav a[aria-current] { background: var(--soft); color: var(--accent); }
 .banner a { color: inherit; font-weight: 600; }
 
 main { touch-action: pan-y; min-height: 75dvh; max-width: 960px; margin: 0 auto; padding: 10px 12px calc(84px + env(safe-area-inset-bottom)); }
-input:not([type=file]) { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 1rem; }
+input:not([type=file]), select { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 1rem; }
 #get-app { display: flex; width: max-content; margin: 28px auto 0; color: var(--accent); text-decoration: none; }
 .empty a { color: var(--accent); }
 .empty { margin: 48px auto; max-width: 32ch; text-align: center; color: var(--muted); line-height: 1.5; }
@@ -302,3 +302,18 @@ dialog:not([open]) { pointer-events: none; } /* while it fades out */
 #batch-fix h2 { outline: none; }
 #batch-fix .rows { margin-top: 0; }
 #batch-fix .rows .photo { width: 48px; height: 48px; }
+
+/* Gestures: the shape behind a swiped row grows with the swipe and fills in once letting go will do it. */
+.rows > li[data-id] { background: var(--surface); }
+#swipe-hint { position: fixed; z-index: 5; display: grid; place-items: center; overflow: hidden; border-radius: 999px; background: var(--soft); color: var(--accent); pointer-events: none; opacity: .75; transition: opacity .12s, background-color .12s; }
+#swipe-hint .ico { width: 24px; height: 24px; transition: scale .12s; }
+#swipe-hint.armed { opacity: 1; }
+#swipe-hint.armed .ico { scale: 1.25; }
+#swipe-hint.go.armed { background: var(--accent); color: var(--on-accent); }
+#swipe-hint.warm.armed { background: #ffb680; color: #3a1d00; }
+#swipe-hint.stop.armed { background: var(--danger); color: var(--surface); }
+#swipe-hint.calm.armed { background: var(--text); color: var(--bg); }
+select { color: inherit; }
+#gestures h3 { margin: 18px 0 0; font-size: 1rem; }
+#gestures label { margin-top: 10px; font-weight: 400; color: var(--muted); }
+#gestures-reset { margin-top: 18px; }

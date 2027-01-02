@@ -1,5 +1,6 @@
 // The people who share a space: nudges, notifications on this phone, and the Settings pages.
 import { APP_FILE, appState } from './updates.js';
+import { fillGestures, summary } from './gestures.js';
 import { api, esc, ico, showSpace, toast } from './util.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,6 +21,7 @@ const names = (list) => new Intl.ListFormat('en').format(list);
 // ---------- nudges ----------
 
 // Nothing until someone else has joined.
+export const canNudge = () => others().length > 0;
 export const nudgeButton = (name) => (others().length
   ? `<button type="button" class="nudge" data-act="nudge" aria-label="Nudge ${esc(names(others().map((p) => p.name)))} about ${esc(name)}">${ico('bell')}</button>` : '');
 
@@ -95,6 +97,7 @@ function menu() {
     ['you', 'person', 'Your name', people.find((p) => p.id === me)?.name],
     ['space', 'home', 'This Honeydew', [space?.name, space?.places.length ? names(space.places) : 'No places'].filter(Boolean).join('. ')],
     ['game', 'trophy', 'Game mode', $('game-on').checked ? 'On' : 'Off'],
+    ['gestures', 'swipe', 'Gestures', summary()],
     ['notifications', 'bell', 'Notifications', notified],
     APP && ['app', 'repeat', 'The Android app', APP.old ? 'Needs one install by hand' : APP.text.split('. ')[0]],
   ];
@@ -192,6 +195,7 @@ async function refresh() {
 }
 
 function fill() {
+  fillGestures();
   $('me-name').value = people.find((p) => p.id === me)?.name ?? '';
   $('space-name').value = space?.name ?? '';
   $('space-places').value = space?.places.join(', ') ?? '';
