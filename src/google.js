@@ -7,6 +7,7 @@
 // Google has no way to tell us about a change, so a sync runs when tasks are read (at most once a minute) and right
 // after a task changes here. A free Worker may make 50 requests per run, so one sync changes at most MAX_WRITES
 // things at Google and leaves the rest for the next.
+import { withEmoji, withoutEmoji } from './emoji.js';
 import { HttpError, body, cleanName, json } from './http.js';
 import { bringBack, dayIn, knownZone, nextTime, startOf } from './repeat.js';
 
@@ -273,9 +274,9 @@ async function caller(env, link) {
   };
 }
 
-// What both sides compare: the name, the day (or ''), and whether it is done for good. A task that waits for its
+// What both sides compare: the name with its badge's emoji in front, the day (or ''), and whether it is done for good. A task that waits for its
 // day, like a repeating one that was done, is open at Google with that day: its next time.
-const ours = (t) => ({ title: t.name, due: t.due_at ? dayIn(t.due_at, t.zone ?? 'UTC') : '', done: t.done_at !== null && t.due_at === null });
+const ours = (t) => ({ title: withEmoji(t.name, t.icon), due: t.due_at ? dayIn(t.due_at, t.zone ?? 'UTC') : '', done: t.done_at !== null && t.due_at === null });
 const theirsOf = (g) => ({ title: (g.title ?? '').trim(), due: (g.due ?? '').slice(0, 10), done: g.status === 'completed' });
 const same = (a, b) => a.title === b.title && a.due === b.due && a.done === b.done;
 // completed: null takes the check mark off again; due: null takes the day off.
@@ -286,7 +287,8 @@ function takeFromGoogle(task, base, mine, theirs) {
   const t = { ...task };
   const zone = t.zone ?? 'UTC';
   let finished = false;
-  if (theirs.title && theirs.title !== base.title && mine.title === base.title) t.name = cleanName(theirs.title);
+  // Renamed at Google. The emoji in front is the badge's, put there by Honeydew, and stays out of the name.
+  if (theirs.title && theirs.title !== base.title && mine.title === base.title) t.name = cleanName(withoutEmoji(theirs.title));
   if (theirs.done !== base.done && mine.done === base.done) {
     if (theirs.done) {
       // Ticked at Google. One that was waiting for its day is done early; a repeating one waits for its next time.
@@ -383,7 +385,7 @@ async function syncLink(env, link) {
     if (twins.has(g.id) || g.deleted || g.hidden || theirs.done || !theirs.title) continue;
     const at = theirs.due ? startOf(theirs.due, 'UTC') : null;
     const waits = at && at > now();
-    changes.push(env.DB.prepare('INSERT INTO tasks (space_id, name, done_at, due_at) VALUES (?, ?, ?, ?)').bind(link.space_id, cleanName(theirs.title), waits ? now() : null, at));
+    changes.push(env.DB.prepare('INSERT INTO tasks (space_id, name, done_at, due_at) VALUES (?, ?, ?, ?)').bind(link.space_id, cleanName(withoutEmoji(theirs.title)), waits ? now() : null, at));
     changes.push(env.DB.prepare('INSERT INTO google_tasks (link_id, task_id, google_id, title, due, done) VALUES (?, last_insert_rowid(), ?, ?, ?, 0)')
       .bind(link.id, g.id, cleanName(theirs.title), theirs.due));
   }

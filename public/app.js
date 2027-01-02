@@ -177,7 +177,7 @@ function allItems() {
   return `${links}<p class="empty">${ico('items')}${items.length ? 'No items with that name or tag.' : 'No items yet. Tap “Add item” to take a picture of the first one.'}</p>`;
 }
 
-const draw = () => animate($('items'), view(), redraw);
+const draw = () => animate($('items'), view(), redraw, [$('health')]);
 
 function redraw() {
   const now = view();
@@ -191,15 +191,15 @@ function redraw() {
     $(id).hidden = !n;
     $(id).textContent = n;
   }
+  if (now === 'home' || now === 'health' || now === 'calendar') lookInCalendar(draw);
   // The dashboard, behind the melon, takes the place of the lists.
   document.body.classList.toggle('in-home', now === 'home');
   $('home').hidden = now !== 'home';
   $('home-open').toggleAttribute('aria-current', now === 'home');
-  if (now === 'home') $('home').innerHTML = `<h2>${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}</h2>${dashboard({ items, lists, tasks, places, looks, listOf, scores: scores(), health: healthTasks(tasks) })}`;
+  if (now === 'home') $('home').innerHTML = `<h2>${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}</h2>${dashboard({ items, lists, tasks, places, looks, listOf, scores: scores(), health: healthTasks(tasks), found: foundCount() })}`;
   // The Health page: refills and appointments.
   document.body.classList.toggle('in-health', now === 'health');
   $('health').hidden = now !== 'health';
-  if (now === 'health' || now === 'calendar') lookInCalendar(draw);
   if (now === 'health') $('health').innerHTML = healthPage(tasks, foundCount());
   // The Calendar page, opened from Health, and the log behind the bell.
   document.body.classList.toggle('in-page', now === 'calendar' || now === 'activity');
@@ -407,7 +407,15 @@ $('health').addEventListener('click', (e) => {
   }
   const id = e.target.closest('[data-id]')?.dataset.id;
   if (!id) return;
-  const act = e.target.closest('[data-act]')?.dataset.act;
+  const button = e.target.closest('[data-act]');
+  const act = button?.dataset.act;
+  // The tick fills and pops first, then the row glides to where it waits for its next day.
+  if (act === 'done' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (button.classList.contains('ticked')) return;
+    button.classList.add('ticked');
+    setTimeout(() => doAct(act, id), 260);
+    return;
+  }
   if (act) doAct(act, id);
 });
 $('filters').addEventListener('click', (e) => {

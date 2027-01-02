@@ -1,7 +1,7 @@
 // The badges a task can have, by group. Each is also drawn in public/index.html and named in public/badges.js,
 // and the Android app has a drawable for it (test/badges.test.mjs checks all of them).
 export const BADGE_GROUPS = {
-  'Health': ['heart', 'pill', 'pharmacy', 'tooth', 'doctor', 'hospital', 'vaccine', 'pulse', 'blood', 'bandage', 'thermometer', 'sick', 'mask', 'eye', 'ear', 'mind', 'calm', 'spa', 'sleep', 'scale', 'gym', 'run', 'handwash', 'soap'],
+  'Health': ['heart', 'pill', 'pharmacy', 'tooth', 'doctor', 'stethoscope', 'hospital', 'vaccine', 'pulse', 'blood', 'bandage', 'thermometer', 'sick', 'mask', 'eye', 'ear', 'mind', 'calm', 'spa', 'sleep', 'scale', 'gym', 'run', 'handwash', 'soap'],
   'Home': ['bulb', 'wrench', 'home', 'trash', 'drop', 'broom', 'laundry', 'iron', 'hanger', 'fridge', 'microwave', 'blender', 'bed', 'bath', 'shower', 'sofa', 'window', 'door', 'garage', 'roof', 'fence', 'deck', 'key', 'lock', 'plug', 'bolt', 'battery', 'fire', 'snow', 'sun', 'air', 'hvac', 'paint', 'hammer', 'tools', 'saw', 'pipe', 'recycle', 'compost', 'grill', 'pool'],
   'Animals': ['paw', 'cat', 'dog', 'walk', 'bone', 'bird', 'fish', 'fishbowl', 'rodent', 'turtle', 'snake', 'horse', 'cow', 'pig', 'sheep', 'duck', 'owl', 'bee', 'butterfly', 'ladybug', 'spider', 'snail', 'bat', 'elephant', 'penguin', 'dolphin', 'rabbit', 'bug'],
   'Garden': ['leaf', 'grass', 'yard', 'tree', 'forest', 'flower', 'farm'],

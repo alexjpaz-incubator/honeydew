@@ -65,7 +65,8 @@ function calendar(tasks) {
 }
 
 // scores: [{ name, earned }] while game mode is on, or []. health: the refills and appointments, soonest first.
-export function dashboard({ items, lists, tasks, places, looks, listOf, scores, health }) {
+// found: how many appointments in their Google Calendar wait to be added (calendar.js).
+export function dashboard({ items, lists, tasks, places, looks, listOf, scores, health, found = 0 }) {
   const needed = items.filter((i) => i.needed_at).sort((a, b) => a.needed_at.localeCompare(b.needed_at));
   const todo = tasks.filter((t) => !t.done_at);
   const doneToday = tasks.filter((t) => t.last_done_at && daysAgo(t.last_done_at) === 0);
@@ -73,8 +74,8 @@ export function dashboard({ items, lists, tasks, places, looks, listOf, scores, 
   const lately = tasks.filter((t) => t.last_done_at).sort((a, b) => b.last_done_at.localeCompare(a.last_done_at));
   const at = (list, p) => list.filter((x) => !x.places.length || x.places.includes(p)).length;
 
-  if (!items.length && !tasks.length) return `<p class="empty">${ico('items')}Nothing here yet. Add an item or a task and this page fills in.</p>`;
-  return `<div class="tiles">
+  if (!items.length && !tasks.length && !found) return `<p class="empty">${ico('items')}Nothing here yet. Add an item or a task and this page fills in.</p>`;
+  return `${found ? `<a class="btn primary cal-link" href="#calendar">${ico('badge-calendar')}${found} in your calendar to add</a>` : ''}<div class="tiles">
       ${tile('list', 'list', needed.length, 'to get')}
       ${tile('tasks', 'tasks', todo.length, 'to do')}
       ${tile('tasks', 'check', doneToday.length, 'done today')}

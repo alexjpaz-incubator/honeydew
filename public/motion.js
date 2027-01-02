@@ -11,16 +11,17 @@ const stateOf = (el) => {
   return button && `${button.className} ${button.getAttribute('aria-label')} ${button.getAttribute('aria-checked')}`;
 };
 
-const look = (root) => new Map([...root.querySelectorAll('[data-id], .list-head')].map((el) => [
-  el.dataset.id ?? `list ${el.querySelector('[data-list]').dataset.list}`,
+// root is an element, or several: the lists, and the Health page beside them.
+const look = (root) => new Map([root].flat().flatMap((part) => [...part.querySelectorAll('[data-id], .list-head:has([data-list])')].map((el) => [
+  `${part.id} ${el.dataset.id ?? `list ${el.querySelector('[data-list]').dataset.list}`}`,
   { el, box: el.getBoundingClientRect(), state: stateOf(el), picked: el.classList.contains('picked') },
-]));
+])));
 
 const onScreen = (box) => box.height > 0 && box.bottom > 0 && box.top < innerHeight;
 
 // Runs change(), which redraws root for a tab. On another tab the page slides in from its side. On the same
 // one, what moved glides to its new place, what is new fades in, and what was tapped gives a small pop.
-export function animate(root, tab, change) {
+export function animate(root, tab, change, also = []) {
   const from = shown;
   shown = tab;
   if (still.matches) { change(); return; }
@@ -30,10 +31,11 @@ export function animate(root, tab, change) {
     root.closest('main').animate([{ opacity: 0, transform: `translateX(${side}px)` }, { opacity: 1, transform: 'none' }], SWIFT);
     return;
   }
-  const before = look(root);
+  const parts = [root, ...also];
+  const before = look(parts);
   change();
   const moves = [];
-  for (const [key, now] of look(root)) {
+  for (const [key, now] of look(parts)) {
     const old = before.get(key);
     if (!old || !old.box.height) {
       if (onScreen(now.box)) now.el.animate([{ opacity: 0, transform: 'scale(.95)' }, { opacity: 1, transform: 'none' }], SWIFT);
@@ -51,14 +53,14 @@ export function animate(root, tab, change) {
   // The one that goes furthest is the one that was tapped, so it passes over the others.
   const far = (m) => Math.hypot(m.x, m.y);
   const top = moves.reduce((a, b) => (far(b) > far(a) ? b : a));
-  root.classList.add('moving');
+  for (const part of parts) part.classList.add('moving');
   const glides = moves.map((m) => {
     if (m === top) m.el.classList.add('top');
     return m.el.animate([{ transform: `translate(${m.x}px, ${m.y}px)` }, { transform: 'none' }], SWIFT).finished;
   });
   Promise.allSettled(glides).then(() => {
     top.el.classList.remove('top');
-    if (!root.getAnimations({ subtree: true }).length) root.classList.remove('moving');
+    for (const part of parts) if (!part.getAnimations({ subtree: true }).length) part.classList.remove('moving');
   });
 }
 

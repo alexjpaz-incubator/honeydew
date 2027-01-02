@@ -1,6 +1,6 @@
 // The badges a task can have: group -> name -> what it is called. The same names as src/badges.js.
 export const BADGE_GROUPS = {
-  'Health': { heart: "Heart", pill: "Medication", pharmacy: "Pharmacy", tooth: "Tooth", doctor: "Doctor's bag", hospital: "Hospital", vaccine: "Vaccine", pulse: "Heart monitor", blood: "Blood drop", bandage: "Bandage", thermometer: "Thermometer", sick: "Sick", mask: "Face mask", eye: "Eye", ear: "Ear", mind: "Mind", calm: "Meditation", spa: "Spa", sleep: "Sleep", scale: "Scale", gym: "Weights", run: "Running", handwash: "Clean hands", soap: "Soap" },
+  'Health': { heart: "Heart", pill: "Medication", pharmacy: "Pharmacy", tooth: "Tooth", doctor: "Doctor's bag", stethoscope: "Stethoscope", hospital: "Hospital", vaccine: "Vaccine", pulse: "Heart monitor", blood: "Blood drop", bandage: "Bandage", thermometer: "Thermometer", sick: "Sick", mask: "Face mask", eye: "Eye", ear: "Ear", mind: "Mind", calm: "Meditation", spa: "Spa", sleep: "Sleep", scale: "Scale", gym: "Weights", run: "Running", handwash: "Clean hands", soap: "Soap" },
   'Home': { bulb: "Light bulb", wrench: "Wrench", home: "House", trash: "Bin", drop: "Water drop", broom: "Cleaning", laundry: "Washing machine", iron: "Iron", hanger: "Hanger", fridge: "Fridge", microwave: "Microwave", blender: "Blender", bed: "Bed", bath: "Bathtub", shower: "Shower", sofa: "Sofa", window: "Window", door: "Door", garage: "Garage", roof: "Roof", fence: "Fence", deck: "Deck", key: "Key", lock: "Lock", plug: "Plug", bolt: "Lightning bolt", battery: "Battery", fire: "Fire", snow: "Snowflake", sun: "Sun", air: "Wind", hvac: "Heating and cooling", paint: "Paint roller", hammer: "Hammer", tools: "Tools", saw: "Saw", pipe: "Plumbing", recycle: "Recycling", compost: "Compost", grill: "Grill", pool: "Pool" },
   'Animals': { paw: "Paw", cat: "Cat", dog: "Dog", walk: "Dog walk", bone: "Bone", bird: "Bird", fish: "Fish", fishbowl: "Fish bowl", rodent: "Hamster or mouse", turtle: "Turtle", snake: "Snake", horse: "Horse", cow: "Cow", pig: "Pig", sheep: "Sheep", duck: "Duck", owl: "Owl", bee: "Bee", butterfly: "Butterfly", ladybug: "Ladybug", spider: "Spider", snail: "Snail", bat: "Bat", elephant: "Elephant", penguin: "Penguin", dolphin: "Dolphin", rabbit: "Rabbit", bug: "Bug" },
   'Garden': { leaf: "Leaf", grass: "Grass", yard: "Yard", tree: "Tree", forest: "Forest", flower: "Flower", farm: "Tractor" },
@@ -21,6 +21,7 @@ export const BADGE_WORDS = {
   pharmacy: 'medicine drugstore',
   tooth: 'dentist dental teeth',
   doctor: 'appointment checkup medical',
+  stethoscope: 'doctor appointment checkup medical exam visit',
   vaccine: 'shot injection',
   trash: 'garbage rubbish bin',
   broom: 'sweep clean',

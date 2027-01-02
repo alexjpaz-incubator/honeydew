@@ -168,6 +168,30 @@ test('a first sync of many tasks is spread over several runs', async () => {
   assert.equal(new Set(names).size, names.length, 'none twice');
 });
 
+test('a badge is an emoji in front of the title at Google, and never part of the name', async () => {
+  const { task: made } = (await ann('/api/tasks', 'POST', { name: 'Feed the cat', icon: 'cat', zone })).data;
+  await until(async () => !!(await twin('🐱 Feed the cat')), 'the emoji at Google');
+  // Another badge, another emoji; no badge, no emoji.
+  await ann(`/api/tasks/${made.id}`, 'PUT', { icon: 'paw', zone });
+  await until(async () => !!(await twin('🐾 Feed the cat')), 'the new emoji at Google');
+  // Renamed at Google, with the emoji still there or swapped for another: only the words come back.
+  const there = await twin('🐾 Feed the cat');
+  await google({ change: there.id, title: '🐾 Feed both cats' });
+  await sync();
+  assert.ok(await task('Feed both cats'));
+  await google({ change: there.id, title: '❤️‍🔥 Feed all the cats' });
+  await sync();
+  assert.ok(await task('Feed all the cats'));
+  await until(async () => !!(await twin('🐾 Feed all the cats')), 'the badge\'s emoji again');
+  await ann(`/api/tasks/${made.id}`, 'PUT', { icon: null, zone });
+  await until(async () => !!(await twin('Feed all the cats')), 'no emoji without a badge');
+  // Made at Google with an emoji: the task here has the words only.
+  await google({ add: { title: '🎉 Plan the party' } });
+  await sync();
+  assert.ok(await task('Plan the party'));
+  await ann(`/api/tasks/${made.id}`, 'DELETE');
+});
+
 test('appointments in the calendar are offered for the Health page, once', async () => {
   const at = (n) => ({ dateTime: `${day(n)}T14:30:00-05:00` });
   await fetch(`${BASE}/api/test/google`, { method: 'POST', body: JSON.stringify({ events: [
