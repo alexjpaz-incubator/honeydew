@@ -3,8 +3,9 @@ import { animate, swipeTabs } from './motion.js';
 import { startBatch } from './batch.js';
 import { findPhoto } from './finder.js';
 import { drawGame, loadGame, openRewards, playing, startGame, takeGame, worthChips, worthPart } from './game.js';
+import { gestures, swipeRows, swipesRow } from './gestures.js';
 import { openInvite } from './join.js';
-import { inSettings, nudge, nudgeButton, openSpace, startPeople } from './people.js';
+import { canNudge, inSettings, nudge, nudgeButton, openSpace, startPeople } from './people.js';
 import { APP_FILE, appState, stayFresh } from './updates.js';
 import { api, downscale, esc, ico, showSpace, toast } from './util.js';
 
@@ -321,8 +322,11 @@ $('items').addEventListener('click', (e) => {
   if (list) { openList(lists.find((l) => l.id === Number(list.dataset.list))); return; }
   const button = e.target.closest('[data-act]');
   if (!button) return;
-  const { id } = button.closest('[data-id]').dataset;
-  const { act, place } = button.dataset;
+  doAct(button.dataset.act, button.closest('[data-id]').dataset.id);
+});
+
+// What a button on a card or row does, and what a swipe or a hold can do (gestures.js).
+function doAct(act, id) {
   // After what was just tapped is saved, so the other person finds it there.
   if (act === 'nudge') return saving.then(() => nudge(view() === 'tasks' ? { task: Number(id) } : { item: Number(id) })).then(load); // a nudge brings a task back early
   if (act === 'edit-task') return openTask(findTask(id));
@@ -356,7 +360,7 @@ $('items').addEventListener('click', (e) => {
     setNeed(item.id, left.length > 0, left.length ? left : item.places, listOf(item).id);
     toast(left.length ? `Got ${item.name}. ${left.join(', ')} still needs it` : `Got ${item.name}`, () => setNeed(item.id, true, item.places, item.list_id, true));
   }
-});
+}
 
 $('filters').addEventListener('click', (e) => {
   const button = e.target.closest('[data-filter]');
@@ -401,18 +405,39 @@ function stopSelecting() {
 addEventListener('popstate', () => { if (selected && !history.state?.selecting) { selected = null; draw(); } });
 
 const letGo = () => { clearTimeout(hold?.timer); hold = null; };
+// What the rows are, for a swipe or a hold: items on the Lists page, tasks on the Tasks page.
+const rowKind = () => (selected ? '' : { list: 'item', tasks: 'task' }[view()] ?? '');
+
+// Does what Settings > Gestures chose for a swipe or a hold.
+function gesture(action, id) {
+  if (action === 'none') return;
+  if (action === 'select') return pick(id);
+  if (action === 'nudge') return canNudge() ? doAct('nudge', id) : toast('Nobody else is here to nudge yet');
+  if (view() === 'tasks') return findTask(id) && doAct(action === 'edit' ? 'edit-task' : 'done', id);
+  const item = find(id);
+  if (!item) return;
+  if (action === 'got') return doAct(isGot(item) ? 'again' : 'got', id);
+  if (action === 'off') return toast(`${item.name} is off the list`, setMany([item], () => ({ needed: false, list_id: null, places: [] })));
+  doAct(action, id); // more, edit
+}
+
 $('items').addEventListener('pointerdown', (e) => {
   held = false;
   letGo();
   const id = Number(e.target.closest('[data-id]')?.dataset.id);
-  if (!id || !e.isPrimary || e.button || view() === 'tasks' || selected) return;
+  if (!id || !e.isPrimary || e.button || selected) return;
+  // A card is selected by holding it. A row does what was chosen for a hold.
+  const action = e.target.closest('.rows') ? gestures()[rowKind()]?.hold : view() === 'tasks' ? 'none' : 'select';
+  if (!action || action === 'none') return;
   hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
     hold = null;
     held = true;
     navigator.vibrate?.(30);
-    pick(id);
+    gesture(action, id);
   }, HOLD_MS) };
 });
+$('items').addEventListener('swiped', () => { held = true; setTimeout(() => { held = false; }, 50); });
+swipeRows($('items'), rowKind, gesture);
 addEventListener('pointermove', (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) letGo(); });
 addEventListener('pointerup', () => { letGo(); setTimeout(() => { held = false; }, 50); });
 addEventListener('pointercancel', letGo);
@@ -875,7 +900,7 @@ $('get-app').hidden = !/Android/.test(navigator.userAgent) || /; wv\)/.test(navi
 const showOnline = () => { $('offline').hidden = navigator.onLine; };
 addEventListener('online', () => { showOnline(); load(); });
 addEventListener('offline', showOnline);
-swipeTabs(document.querySelector('main'), () => !selected);
+swipeTabs(document.querySelector('main'), (e) => !selected && !(e && swipesRow(e.target, rowKind())));
 addEventListener('hashchange', () => { selected = null; draw(); scrollTo(0, 0); });
 // Someone else may have changed the list while the app was in the background.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });

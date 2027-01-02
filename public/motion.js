@@ -76,8 +76,8 @@ export function swipeTabs(page, allowed) {
   page.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
     if (!e.isPrimary) { if (swipe?.moving) back(); swipe = null; return; } // a second finger
-    // Rows of tags scroll sideways themselves.
-    swipe = allowed() && !e.target.closest('.scroll, input') ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
+    // Rows of tags scroll sideways themselves, and a row with a gesture takes the swipe itself.
+    swipe = allowed(e) && !e.target.closest('.scroll, input') ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
   });
   page.addEventListener('pointermove', (e) => {
     if (e.pointerId !== swipe?.id) return;
