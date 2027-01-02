@@ -13,6 +13,7 @@ final class Store {
     private static final String SUBSCRIPTION = "subscription";
     private static final String SUBSCRIPTION_KEY = "subscription_key";
     private static final String PUSH_SAVED_ON = "push_saved_on";
+    private static final String WIDGET = "widget_";
     private static final int NINE_AM = 9 * 60;
 
     private final SharedPreferences prefs;
@@ -33,6 +34,19 @@ final class Store {
 
     void setOutstanding(Outstanding outstanding) {
         prefs.edit().putString(ITEMS, outstanding.save()).putBoolean(SIGNED_OUT, false).apply();
+    }
+
+    /** What the widget with this id shows. */
+    WidgetOptions widget(int id) {
+        return WidgetOptions.restore(prefs.getString(WIDGET + id, null));
+    }
+
+    void setWidget(int id, WidgetOptions options) {
+        prefs.edit().putString(WIDGET + id, options.save()).apply();
+    }
+
+    void forgetWidget(int id) {
+        prefs.edit().remove(WIDGET + id).apply();
     }
 
     boolean signedOut() {

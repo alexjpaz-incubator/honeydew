@@ -49,6 +49,19 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Honeydew.Dialog" />
 
+        <!-- The home screen opens this for one widget's settings. -->
+        <activity
+            android:name=".WidgetSettingsActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/widget_settings"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Honeydew.Dialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".Push"
             android:exported="false">

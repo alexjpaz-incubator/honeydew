@@ -8,6 +8,21 @@
     <string name="channel_added">Things others added</string>
     <string name="channel_app">Sign-in</string>
     <string name="nothing_left">Nothing left to do</string>
+    <string name="no_tasks_left">No tasks left</string>
+    <string name="nothing_to_get">Nothing to get</string>
+    <string name="widget_settings">Widget settings</string>
+    <string name="widget_show">Show</string>
+    <string name="widget_show_all">Everything</string>
+    <string name="widget_show_tasks">Tasks only</string>
+    <string name="widget_show_get">Things to get only</string>
+    <string name="widget_place">Place</string>
+    <string name="widget_place_all">All places</string>
+    <string name="widget_size">Text size</string>
+    <string name="widget_size_small">Small</string>
+    <string name="widget_size_normal">Normal</string>
+    <string name="widget_size_large">Large</string>
+    <string name="widget_clear">Let the wallpaper show through</string>
+    <string name="widget_save">Save</string>
     <string name="loading">Loading…</string>
     <string name="sign_in">Tap to sign in</string>
     <string name="sign_in_title">Sign in to Honeydew</string>
@@ -27,6 +42,14 @@
     <plurals name="outstanding">
         <item quantity="one">%d thing to do</item>
         <item quantity="other">%d things to do</item>
+    </plurals>
+    <plurals name="tasks_left">
+        <item quantity="one">%d task to do</item>
+        <item quantity="other">%d tasks to do</item>
+    </plurals>
+    <plurals name="to_get_left">
+        <item quantity="one">%d thing to get</item>
+        <item quantity="other">%d things to get</item>
     </plurals>
     <plurals name="more">
         <item quantity="one">and %d more</item>

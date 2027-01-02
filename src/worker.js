@@ -334,7 +334,7 @@ async function outstanding(env, space) {
       WHERE i.space_id = ? AND i.needed_at IS NOT NULL ORDER BY i.needed_at, i.id`).bind(space.id),
     env.DB.prepare('SELECT id, name, places, created_at, repeat_days, due_at, icon FROM tasks WHERE space_id = ? AND done_at IS NULL ORDER BY created_at, id').bind(space.id),
   ]);
-  return json({ count: food.results.length + tasks.results.length, food: food.results.map((row) => view(space, row)), tasks: tasks.results.map((row) => view(space, row)) });
+  return json({ count: food.results.length + tasks.results.length, places: space.places, food: food.results.map((row) => view(space, row)), tasks: tasks.results.map((row) => view(space, row)) });
 }
 
 // ---------- photos ----------

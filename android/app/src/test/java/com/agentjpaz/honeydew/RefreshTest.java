@@ -85,11 +85,15 @@ public final class RefreshTest {
     }
 
     private List<String> widget(int rows) {
-        View view = HoneydewWidget.views(context, rows).apply(context, new FrameLayout(context));
+        return widget(rows, WidgetOptions.USUAL);
+    }
+
+    private List<String> widget(int rows, WidgetOptions options) {
+        View view = HoneydewWidget.views(context, rows, options).apply(context, new FrameLayout(context));
         List<String> texts = new ArrayList<>();
         texts.add(((TextView) view.findViewById(R.id.title)).getText().toString());
         ViewGroup list = view.findViewById(R.id.rows);
-        for (int i = 0; i < list.getChildCount(); i++) texts.add(((TextView) list.getChildAt(i)).getText().toString());
+        for (int i = 0; i < list.getChildCount(); i++) texts.add(((TextView) list.getChildAt(i).findViewById(R.id.row)).getText().toString());
         return texts;
     }
 
@@ -285,8 +289,76 @@ public final class RefreshTest {
 
     @Test
     public void rowsFollowTheWidgetsHeight() {
-        assertEquals(3, HoneydewWidget.rowsIn(0));
-        assertEquals(0, HoneydewWidget.rowsIn(60));
-        assertEquals(2, HoneydewWidget.rowsIn(110));
+        assertEquals(3, HoneydewWidget.rowsIn(0, WidgetOptions.USUAL));
+        assertEquals(0, HoneydewWidget.rowsIn(60, WidgetOptions.USUAL));
+        assertEquals(2, HoneydewWidget.rowsIn(110, WidgetOptions.USUAL));
+        assertEquals(1, HoneydewWidget.rowsIn(110, new WidgetOptions("all", "", "large", false)));
+    }
+
+    @Test
+    public void aWidgetShowsWhatItsSettingsChoose() {
+        String tasks = TASKS + """
+                ,{"id":2,"name":"Call the plumber","places":["Lake house"],"created_at":"2026-12-22T11:00:00Z","icon":"phone"}""";
+        assertEquals(Result.success(), RefreshWorker.refresh(context, new FakeApi(FOOD, tasks), MORNING));
+        assertEquals(List.of("2 tasks to do", "Fix the gate", "Call the plumber (Lake house)"),
+                widget(5, new WidgetOptions("tasks", "", "normal", false)));
+        assertEquals(List.of("2 things to get", "Get Eggs (Home, Lake house)", "Get Milk"),
+                widget(5, new WidgetOptions("get", "", "small", true)));
+        // What has no place counts for every place, and the rows leave the place out.
+        assertEquals(List.of("3 things to do (Home)", "Fix the gate", "Get Eggs", "Get Milk"),
+                widget(5, new WidgetOptions("all", "Home", "normal", false)));
+        assertEquals(List.of("1 task to do (Garage)", "Fix the gate"), widget(5, new WidgetOptions("tasks", "Garage", "normal", false)));
+
+        View view = HoneydewWidget.views(context, 5, new WidgetOptions("tasks", "", "large", false)).apply(context, new FrameLayout(context));
+        ViewGroup rows = view.findViewById(R.id.rows);
+        assertEquals(View.GONE, rows.getChildAt(0).findViewById(R.id.badge).getVisibility());
+        assertEquals(View.VISIBLE, rows.getChildAt(1).findViewById(R.id.badge).getVisibility());
+        assertEquals(R.drawable.badge_phone, HoneydewWidget.badge("phone"));
+        assertEquals(0, HoneydewWidget.badge("no-such"));
+    }
+
+    @Test
+    public void theSettingsScreenSavesAWidgetsChoices() {
+        assertEquals(Result.success(), RefreshWorker.refresh(context, new FakeApi(FOOD, TASKS), MORNING));
+        int id = shadowOf(android.appwidget.AppWidgetManager.getInstance(context)).createWidget(HoneydewWidget.class, R.layout.widget);
+        new Store(context).setWidget(id, new WidgetOptions("tasks", "", "large", false));
+        Intent intent = new Intent(context, WidgetSettingsActivity.class).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+        try (org.robolectric.android.controller.ActivityController<WidgetSettingsActivity> screen =
+                org.robolectric.Robolectric.buildActivity(WidgetSettingsActivity.class, intent).setup()) {
+            android.app.AlertDialog dialog = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            assertTrue(dialog.isShowing());
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            // Saved as it was shown: nothing was changed.
+            assertEquals(new WidgetOptions("tasks", "", "large", false), new Store(context).widget(id));
+            assertEquals(android.app.Activity.RESULT_OK, shadowOf(screen.get()).getResultCode());
+            assertTrue(screen.get().isFinishing());
+        }
+    }
+
+    @Test
+    public void widgetSettingsAreKeptPerWidget() {
+        Store store = new Store(context);
+        assertEquals(WidgetOptions.USUAL, store.widget(7));
+        WidgetOptions mine = new WidgetOptions("get", "Home", "large", true);
+        store.setWidget(7, mine);
+        assertEquals(mine, store.widget(7));
+        assertEquals(WidgetOptions.USUAL, store.widget(8));
+        assertEquals(WidgetOptions.USUAL, WidgetOptions.restore("{\"show\":\"what\",\"size\":7}"));
+        store.forgetWidget(7);
+        assertEquals(WidgetOptions.USUAL, store.widget(7));
+    }
+
+    @Test
+    public void readsWhatAnOlderVersionSaved() throws Exception {
+        Outstanding old = Outstanding.restore("[[false,\"Fix the gate\",\"\"],[true,\"Eggs\",\"Home\"]]");
+        assertEquals(2, old.items.size());
+        assertEquals("", old.items.get(0).icon());
+        assertTrue(old.places.isEmpty());
+        Outstanding now = Outstanding.restore(Outstanding.fromApi(
+                "{\"places\":[\"Home\"],\"food\":[],\"tasks\":[{\"name\":\"Call\",\"places\":[],\"icon\":\"phone\"},{\"name\":\"Plain\",\"places\":[],\"icon\":null}]}").save());
+        assertEquals(List.of("Home"), now.places);
+        assertEquals("phone", now.items.get(0).icon());
+        assertEquals("", now.items.get(1).icon());
     }
 }

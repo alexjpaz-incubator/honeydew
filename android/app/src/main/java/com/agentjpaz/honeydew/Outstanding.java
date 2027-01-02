@@ -2,6 +2,7 @@ package com.agentjpaz.honeydew;
 
 import android.content.Context;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -9,18 +10,26 @@ import org.json.JSONObject;
 
 /** What is left to do: open tasks first, then food marked "Get more". */
 final class Outstanding {
-    /** One line. {@code place} is empty when none was picked. */
-    record Item(boolean food, String name, String place) {
+    /** One line. {@code place} is empty when none was picked; {@code icon} is a task's badge, or empty. */
+    record Item(boolean food, String name, String place, String icon) {
         String label(Context context) {
             String what = food ? context.getString(R.string.to_get, name) : name;
             return place.isEmpty() ? what : context.getString(R.string.at_place, what, place);
         }
+
+        /** Something without a place counts for every place. */
+        boolean at(String where) {
+            return where.isEmpty() || place.isEmpty() || Arrays.asList(place.split(", ")).contains(where);
+        }
     }
 
     final List<Item> items;
+    /** The places of this Honeydew, for a widget to choose from. */
+    final List<String> places;
 
-    private Outstanding(List<Item> items) {
+    private Outstanding(List<Item> items, List<String> places) {
         this.items = items;
+        this.places = places;
     }
 
     /** From the answer of /api/outstanding. */
@@ -29,32 +38,53 @@ final class Outstanding {
         List<Item> items = new ArrayList<>();
         add(items, lists.getJSONArray("tasks"), false);
         add(items, lists.getJSONArray("food"), true);
-        return new Outstanding(items);
+        return new Outstanding(items, strings(lists.optJSONArray("places")));
+    }
+
+    private static List<String> strings(JSONArray list) throws JSONException {
+        List<String> names = new ArrayList<>();
+        if (list != null) for (int i = 0; i < list.length(); i++) names.add(list.getString(i));
+        return names;
     }
 
     private static void add(List<Item> items, JSONArray list, boolean food) throws JSONException {
         for (int i = 0; i < list.length(); i++) {
             JSONObject item = list.getJSONObject(i);
-            JSONArray places = item.getJSONArray("places");
-            List<String> names = new ArrayList<>();
-            for (int j = 0; j < places.length(); j++) names.add(places.getString(j));
-            items.add(new Item(food, item.getString("name"), String.join(", ", names)));
+            String icon = item.isNull("icon") ? "" : item.optString("icon");
+            items.add(new Item(food, item.getString("name"), String.join(", ", strings(item.getJSONArray("places"))), icon));
         }
+    }
+
+    /** What matches a widget's choices, in the same order. */
+    List<Item> shown(WidgetOptions options) {
+        List<Item> list = new ArrayList<>();
+        for (Item item : items) {
+            boolean kind = options.show().equals(WidgetOptions.ALL) || options.show().equals(item.food ? WidgetOptions.GET : WidgetOptions.TASKS);
+            if (kind && item.at(options.place())) list.add(item);
+        }
+        return list;
     }
 
     String save() {
-        JSONArray list = new JSONArray();
-        for (Item item : items) list.put(new JSONArray(List.of(item.food, item.name, item.place)));
-        return list.toString();
+        try {
+            JSONArray list = new JSONArray();
+            for (Item item : items) list.put(new JSONArray(List.of(item.food, item.name, item.place, item.icon)));
+            return new JSONObject().put("items", list).put("places", new JSONArray(places)).toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
+    /** Also reads what older versions saved: a bare list, without icons or places. */
     static Outstanding restore(String saved) throws JSONException {
+        boolean old = saved.startsWith("[");
+        JSONObject whole = old ? null : new JSONObject(saved);
+        JSONArray list = old ? new JSONArray(saved) : whole.getJSONArray("items");
         List<Item> items = new ArrayList<>();
-        JSONArray list = new JSONArray(saved);
         for (int i = 0; i < list.length(); i++) {
             JSONArray item = list.getJSONArray(i);
-            items.add(new Item(item.getBoolean(0), item.getString(1), item.getString(2)));
+            items.add(new Item(item.getBoolean(0), item.getString(1), item.getString(2), item.optString(3, "")));
         }
-        return new Outstanding(items);
+        return new Outstanding(items, old ? new ArrayList<>() : strings(whole.getJSONArray("places")));
     }
 }
