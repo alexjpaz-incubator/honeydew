@@ -340,3 +340,9 @@ h1 a[aria-current] { background: var(--soft); }
 .tile span { color: var(--muted); font-size: .8rem; }
 .scoreboard { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 8px 12px; border-radius: 14px; background: var(--soft); color: inherit; text-decoration: none; }
 .scoreboard .ico { width: 22px; height: 22px; color: var(--accent); }
+
+/* Many badges: a field to find one, and a box of them that scrolls, by group. */
+#task-badge-find { min-height: 40px; margin-bottom: 6px; }
+#task-badge { max-height: 172px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 8px 8px; border: 1px solid var(--line); border-radius: 10px; }
+#task-badge h4 { margin: 8px 0 4px; color: var(--muted); font-size: .8rem; font-weight: 600; }
+#task-badge-now { font-weight: 400; color: var(--muted); }

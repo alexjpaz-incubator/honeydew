@@ -1,5 +1,6 @@
 // Honeydew front end: one page, no build step.
 import { animate, swipeTabs } from './motion.js';
+import { BADGES, BADGE_GROUPS } from './badges.js';
 import { startBatch } from './batch.js';
 import { findPhoto } from './finder.js';
 import { drawGame, loadGame, openRewards, playing, scores, startGame, takeGame, worthChips, worthPart } from './game.js';
@@ -802,8 +803,6 @@ startBatch({
 // ---------- adding and editing tasks ----------
 
 // What a screen reader says for each badge, in the order they are offered. The names are those in src/badges.js.
-const BADGES = { bulb: 'Light bulb', wrench: 'Wrench', home: 'House', car: 'Car', cart: 'Shopping cart', trash: 'Bin', drop: 'Water drop', leaf: 'Leaf',
-  paw: 'Paw', phone: 'Phone', mail: 'Letter', money: 'Money', calendar: 'Calendar', flag: 'Flag', star: 'Star', heart: 'Heart', warning: 'Warning' };
 const badgeOf = (t) => (BADGES[t.icon] ? `<span class="badge" role="img" aria-label="${BADGES[t.icon]}">${ico(`badge-${t.icon}`)}</span>` : '');
 
 let editingTask = null; // { id, places, repeat, points, icon }: id is missing for a new task
@@ -816,7 +815,9 @@ function openTask(task) {
   $('task-save').disabled = false;
   $('task-status').textContent = '';
   drawTaskPlaces();
+  $('task-badge-find').value = '';
   drawBadges();
+  $('task-badge').scrollTop = 0;
   drawRepeat();
   drawWorth();
   $('task-editor').showModal();
@@ -827,15 +828,26 @@ const drawTaskPlaces = () => {
 };
 
 // Tapping the one that is on takes it off again.
+// The badges by group, narrowed to those whose name or group has the words typed above them.
 const drawBadges = () => {
-  $('task-badge').innerHTML = Object.entries(BADGES).map(([name, label]) => `<button type="button" class="chip" aria-pressed="${name === editingTask.icon}" aria-label="${label}" title="${label}" data-badge="${name}">${ico(`badge-${name}`)}</button>`).join('');
+  const words = $('task-badge-find').value.trim().toLowerCase();
+  const button = ([name, label]) => `<button type="button" class="chip" aria-pressed="${name === editingTask.icon}" aria-label="${label}" title="${label}" data-badge="${name}">${ico(`badge-${name}`)}</button>`;
+  const groups = Object.entries(BADGE_GROUPS)
+    .map(([group, all]) => [group, Object.entries(all).filter(([name, label]) => `${group} ${label} ${name}`.toLowerCase().includes(words))])
+    .filter(([, some]) => some.length);
+  $('task-badge').innerHTML = groups.map(([group, some]) => `<h4>${group}</h4><div class="chips badges">${some.map(button).join('')}</div>`).join('')
+    || '<p class="hint">No badge like that.</p>';
+  $('task-badge-now').textContent = editingTask.icon ? `: ${BADGES[editingTask.icon]}` : ' (optional)';
 };
+$('task-badge-find').addEventListener('input', drawBadges);
 $('task-badge').addEventListener('click', (e) => {
   const name = e.target.closest('[data-badge]')?.dataset.badge;
   if (!name) return;
+  const { scrollTop } = $('task-badge');
   editingTask.icon = editingTask.icon === name ? null : name;
   drawBadges();
-  $('task-badge').querySelector(`[data-badge="${name}"]`).focus();
+  $('task-badge').scrollTop = scrollTop;
+  $('task-badge').querySelector(`[data-badge="${name}"]`).focus({ preventScroll: true });
 });
 
 function drawRepeat() {

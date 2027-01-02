@@ -4,14 +4,18 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BADGES } from '../src/badges.js';
 
-test('every badge is drawn on the page, named for screen readers, and drawn in the Android app', () => {
+test('every badge is drawn on the page, named for screen readers, and drawn in the Android app', async () => {
   const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const widget = readFileSync(new URL('../android/app/src/main/java/com/agentjpaz/honeydew/HoneydewWidget.java', import.meta.url), 'utf8');
+  const named = await import('../public/badges.js');
   const drawn = [...page.matchAll(/<symbol id="i-badge-([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(drawn, BADGES);
-  const named = app.match(/const BADGES = \{([^}]+)\}/)[1];
+  assert.equal(new Set(BADGES).size, BADGES.length, 'no badge twice');
+  assert.deepEqual(Object.keys(named.BADGES), BADGES, 'the page names the same badges, in the same order');
   for (const name of BADGES) {
-    assert.match(named, new RegExp(`\\b${name}: '`), `${name} has no words in app.js`);
+    assert.match(name, /^[a-z]+$/);
+    assert.ok(named.BADGES[name], `${name} has no words in public/badges.js`);
     assert.ok(existsSync(new URL(`../android/app/src/main/res/drawable/badge_${name}.xml`, import.meta.url)), `${name} has no Android drawable`);
+    assert.ok(widget.includes(`case "${name}" -> R.drawable.badge_${name};`), `${name} is not shown by the Android widget`);
   }
 });
