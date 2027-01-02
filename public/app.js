@@ -39,7 +39,12 @@ const count = (n) => `${n} item${n === 1 ? '' : 's'}`;
 
 // ---------- drawing ----------
 
-const photo = (i) => (i.photo
+// Photos on their way to the server: item id -> a picture to show meanwhile, the small one from the search or the
+// one on this phone. The item can be used, and the page left, while its photo is fetched and saved.
+const arriving = new Map();
+const photo = (i) => (arriving.has(i.id)
+  ? `<img class="photo arriving" src="${esc(arriving.get(i.id))}" alt="" referrerpolicy="no-referrer">`
+  : i.photo
   ? `<img class="photo" src="/photos/${esc(i.photo)}" alt="" loading="lazy">`
   : `<span class="photo" aria-hidden="true">${esc([...i.name][0].toUpperCase())}</span>`);
 
@@ -627,7 +632,8 @@ async function editGroup() {
 
 // ---------- adding and editing items ----------
 
-let editing = null; // { id, blob, credit, tags }: id is missing for a new item, blob is a new photo, credit is { credit, page } if it was found
+let editing = null; // { id, blob, thumb, credit, tags }: id is missing for a new item, blob is a new photo or a promise of one that
+// was found, thumb is what to show until it is there, credit is { credit, page } if it was found
 
 function openEditor(item) {
   editing = { id: item?.id, blob: null };
@@ -660,6 +666,7 @@ async function pickPhoto(e) {
   const blob = await downscale(file);
   if (editing !== mine) return; // closed meanwhile
   mine.blob = blob;
+  mine.thumb = null;
   mine.credit = null;
   showPreview(URL.createObjectURL(blob));
   if ($('name').value.trim()) return;
@@ -678,10 +685,13 @@ $('find-photo').addEventListener('click', async () => {
   const found = await findPhoto($('name').value.trim());
   if (!found || editing !== mine) return;
   mine.blob = found.blob;
+  mine.thumb = found.thumb;
   mine.credit = found;
-  showPreview(URL.createObjectURL(found.blob), found);
+  showPreview(found.thumb, found);
   $('editor-status').textContent = '';
   if (!$('name').value.trim()) $('name').value = found.query;
+  // The real one replaces the small one, if the form is still open when it comes.
+  found.blob.then((blob) => { if (editing === mine && mine.blob === found.blob) showPreview(URL.createObjectURL(blob), found); }, () => {});
 });
 
 $('editor-form').addEventListener('submit', async (e) => {
@@ -695,8 +705,7 @@ $('editor-form').addEventListener('submit', async (e) => {
   try {
     const { item } = await api(mine.id ? `/api/items/${mine.id}` : '/api/items', { method: mine.id ? 'PUT' : 'POST', json: { name, tags } });
     mine.id = item.id; // so trying again after a failed photo doesn't add it twice
-    const from = mine.credit ? `?${new URLSearchParams({ credit: mine.credit.credit, credit_url: mine.credit.page })}` : '';
-    if (mine.blob) await api(`/api/items/${item.id}/photo${from}`, { method: 'PUT', body: mine.blob, headers: { 'Content-Type': mine.blob.type } });
+    if (mine.blob) sendPhoto(item.id, name, mine); // not waited for
     if (editing === mine) $('editor').close();
     toast(`Saved ${name}`);
   } catch (err) {
@@ -706,6 +715,23 @@ $('editor-form').addEventListener('submit', async (e) => {
   if (editing === mine) $('save').disabled = false;
   await load();
 });
+
+// Fetches a found photo if it isn't here yet, and saves it, while the person goes on. The item shows a stand-in meanwhile.
+async function sendPhoto(id, name, { blob: coming, thumb, credit }) {
+  const mine = thumb ?? URL.createObjectURL(coming);
+  arriving.set(id, mine);
+  try {
+    const blob = await coming;
+    const from = credit ? `?${new URLSearchParams({ credit: credit.credit, credit_url: credit.page })}` : '';
+    await api(`/api/items/${id}/photo${from}`, { method: 'PUT', body: blob, headers: { 'Content-Type': blob.type } });
+  } catch (err) {
+    toast(`${name} is saved, but not its photo: ${err.message}`);
+  }
+  // A newer photo for the same item may be on its way by now.
+  if (arriving.get(id) === mine) arriving.delete(id);
+  if (mine.startsWith('blob:')) URL.revokeObjectURL(mine);
+  await load();
+}
 
 $('delete').addEventListener('click', async () => {
   const { id } = editing;
@@ -870,7 +896,7 @@ if (appState(navigator.userAgent)?.old) {
   $('old-app').querySelector('a').href = APP_FILE;
   $('old-app').hidden = false;
 }
-addEventListener('load', () => stayFresh(() => selected || document.querySelector('dialog[open]')
+addEventListener('load', () => stayFresh(() => selected || arriving.size || document.querySelector('dialog[open]')
   || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)));
 
 // newer

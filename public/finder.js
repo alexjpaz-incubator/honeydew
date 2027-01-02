@@ -10,7 +10,8 @@ let query = '';
 let turn = 0; // goes up with each search, pick and close, so a late answer to an earlier one is dropped
 let done = null;
 
-// Answers { blob, credit, page, query }, or null if nothing was picked.
+// Answers { thumb, blob, credit, page, query }, or null if nothing was picked. It answers as soon as one is tapped:
+// thumb is the small picture from the results, and blob a promise of the real one, which is still on its way.
 export function findPhoto(name) {
   $('finder-query').value = name;
   $('finder-status').textContent = '';
@@ -65,15 +66,10 @@ const getFile = ({ file, direct }) => (direct
   ? fetch(file).then((res) => (res.ok ? res.blob() : failed()), failed)
   : api('/api/photo-search/file', { method: 'POST', json: { url: file }, blob: true }));
 
-async function pick(photo) {
-  const mine = ++turn;
-  $('finder-status').textContent = 'Getting the photo…';
-  try {
-    const blob = await downscale(await getFile(photo));
-    if (turn === mine) finish({ blob, credit: photo.credit, page: photo.page, query });
-  } catch (err) {
-    if (turn === mine) $('finder-status').textContent = err.message;
-  }
+function pick(photo) {
+  const blob = getFile(photo).then(downscale);
+  blob.catch(() => {}); // whoever asked hears of it when they wait for it
+  finish({ thumb: photo.thumb, blob, credit: photo.credit, page: photo.page, query });
 }
 
 $('finder-form').addEventListener('submit', (e) => {
