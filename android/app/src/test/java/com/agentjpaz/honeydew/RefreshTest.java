@@ -104,7 +104,8 @@ public final class RefreshTest {
         assertEquals(List.of("3 things to do", "Fix the gate", "and 2 more"), widget(2));
         assertEquals(List.of("3 things to do", "Fix the gate"), widget(1));
         assertEquals(List.of("3 things to do"), widget(0));
-        assertEquals("3 things to do", title(shown(Notifications.REMINDER)));
+        assertEquals("1 task to do", title(shown(Notifications.REMINDER)));
+        assertEquals("2 things to get", title(shown(Notifications.REMINDER_GET)));
     }
 
     @Test
@@ -113,23 +114,24 @@ public final class RefreshTest {
         RefreshWorker.refresh(context, api, MORNING.withHour(8));
         assertNull(shown(Notifications.REMINDER));
         RefreshWorker.refresh(context, api, MORNING);
-        assertEquals("3 things to do", title(shown(Notifications.REMINDER)));
+        assertEquals("1 task to do", title(shown(Notifications.REMINDER)));
 
         // Dismissed: not again today, but again tomorrow.
         manager.cancel(Notifications.REMINDER);
         RefreshWorker.refresh(context, api, MORNING.plusHours(5));
         assertNull(shown(Notifications.REMINDER));
         RefreshWorker.refresh(context, api, MORNING.plusDays(1));
-        assertEquals("3 things to do", title(shown(Notifications.REMINDER)));
+        assertEquals("1 task to do", title(shown(Notifications.REMINDER)));
     }
 
     @Test
     public void aShownReminderFollowsTheList() {
         RefreshWorker.refresh(context, new FakeApi(FOOD, TASKS), MORNING);
         RefreshWorker.refresh(context, new FakeApi(FOOD, ""), MORNING.plusHours(1));
-        assertEquals("2 things to do", title(shown(Notifications.REMINDER)));
-        RefreshWorker.refresh(context, new FakeApi("", ""), MORNING.plusHours(2));
         assertNull(shown(Notifications.REMINDER));
+        assertEquals("2 things to get", title(shown(Notifications.REMINDER_GET)));
+        RefreshWorker.refresh(context, new FakeApi("", ""), MORNING.plusHours(2));
+        assertNull(shown(Notifications.REMINDER_GET));
         assertEquals(List.of("Nothing left to do"), widget(3));
     }
 
@@ -149,7 +151,7 @@ public final class RefreshTest {
         RefreshWorker.refresh(context, api, MORNING.withHour(16));
         assertNull(shown(Notifications.REMINDER));
         RefreshWorker.refresh(context, api, MORNING.withHour(17));
-        assertEquals("3 things to do", title(shown(Notifications.REMINDER)));
+        assertEquals("1 task to do", title(shown(Notifications.REMINDER)));
     }
 
     @Test
@@ -315,6 +317,50 @@ public final class RefreshTest {
         assertEquals(View.VISIBLE, rows.getChildAt(1).findViewById(R.id.badge).getVisibility());
         assertEquals(R.drawable.badge_phone, HoneydewWidget.badge("phone"));
         assertEquals(0, HoneydewWidget.badge("no-such"));
+    }
+
+    @Test
+    public void aReminderShowsBadgesAndPlacesAndCanTickOffItsFirstTask() {
+        String tasks = TASKS + """
+                ,{"id":2,"name":"Call the plumber","places":["Lake house"],"created_at":"2026-12-22T11:00:00Z","icon":"phone"}""";
+        FakeApi api = new FakeApi(FOOD, tasks);
+        RefreshWorker.refresh(context, api, MORNING);
+        Notification reminder = shown(Notifications.REMINDER);
+        assertEquals("2 tasks to do", title(reminder));
+        assertEquals("Fix the gate, Call the plumber", reminder.extras.getString(Notification.EXTRA_TEXT));
+        assertEquals("reminder", reminder.getChannelId());
+        assertEquals("reminder_get", shown(Notifications.REMINDER_GET).getChannelId());
+        assertEquals("Done: Fix the gate", reminder.actions[0].title.toString());
+        assertEquals("Reminder time", reminder.actions[1].title.toString());
+
+        View big = reminder.bigContentView.apply(context, new FrameLayout(context));
+        ViewGroup rows = big.findViewById(R.id.rows);
+        assertEquals(2, rows.getChildCount());
+        assertEquals("Call the plumber", ((TextView) rows.getChildAt(1).findViewById(R.id.row)).getText().toString());
+        assertEquals("Lake house", ((TextView) rows.getChildAt(1).findViewById(R.id.place)).getText().toString());
+        assertEquals(View.GONE, rows.getChildAt(0).findViewById(R.id.place).getVisibility());
+
+        // Done: it leaves the reminder and the widget at once, and the server is told.
+        new DoneReceiver().onReceive(context, new Intent().putExtra("task", 1L));
+        assertEquals("1 task to do", title(shown(Notifications.REMINDER)));
+        assertEquals("Done: Call the plumber", shown(Notifications.REMINDER).actions[0].title.toString());
+        assertEquals(List.of("3 things to do", "Call the plumber (Lake house)", "Get Eggs (Home, Lake house)", "Get Milk"), widget(5));
+        assertTrue(RefreshWorker.markDone(api, 1, "America/New_York"));
+        assertEquals(List.of("PUT /api/tasks/1 {\"done\":true,\"zone\":\"America\\/New_York\"}"), api.sent);
+        new DoneReceiver().onReceive(context, new Intent().putExtra("task", 2L));
+        assertNull(shown(Notifications.REMINDER));
+        assertEquals("2 things to get", title(shown(Notifications.REMINDER_GET)));
+    }
+
+    @Test
+    public void aLongReminderSaysHowManyMore() {
+        StringBuilder tasks = new StringBuilder(TASKS);
+        for (int i = 2; i <= 9; i++) tasks.append(",{\"id\":").append(i).append(",\"name\":\"Task ").append(i).append("\",\"places\":[],\"created_at\":\"2026-12-22T11:00:00Z\"}");
+        RefreshWorker.refresh(context, new FakeApi("", tasks.toString()), MORNING);
+        ViewGroup rows = shown(Notifications.REMINDER).bigContentView.apply(context, new FrameLayout(context)).findViewById(R.id.rows);
+        assertEquals(6, rows.getChildCount());
+        assertEquals("and 4 more", ((TextView) rows.getChildAt(5).findViewById(R.id.row)).getText().toString());
+        assertNull(shown(Notifications.REMINDER_GET));
     }
 
     @Test

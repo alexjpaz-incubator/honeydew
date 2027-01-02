@@ -3,7 +3,9 @@
     <string name="app_name">Honeydew</string>
     <string name="reminder_time">Reminder time</string>
     <string name="widget_description">Things to get and tasks to do</string>
-    <string name="channel_reminder">Daily reminder</string>
+    <string name="channel_reminder">Daily reminder: tasks</string>
+    <string name="channel_reminder_get">Daily reminder: things to get</string>
+    <string name="done_task">Done: %1$s</string>
     <string name="channel_nudges">Nudges and rewards</string>
     <string name="channel_added">Things others added</string>
     <string name="channel_app">Sign-in</string>

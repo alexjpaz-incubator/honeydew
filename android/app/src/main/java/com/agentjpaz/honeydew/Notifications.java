@@ -7,13 +7,19 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.service.notification.StatusBarNotification;
+import android.view.View;
+import android.widget.RemoteViews;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
-/** The daily reminder, and the notice about signing in. */
+/** The daily reminders, what the others send, and the notice about signing in. */
 final class Notifications {
     static final int REMINDER = 1;
     static final int SIGN_IN = 2;
+    static final int REMINDER_GET = 3;
     private static final String CHANNEL_REMINDER = "reminder";
+    private static final String CHANNEL_REMINDER_GET = "reminder_get";
     private static final String CHANNEL_APP = "app";
     private static final String CHANNEL_NUDGES = "nudges";
     private static final String CHANNEL_ADDED = "added";
@@ -29,6 +35,8 @@ final class Notifications {
         manager.createNotificationChannel(new NotificationChannel(
                 CHANNEL_REMINDER, context.getString(R.string.channel_reminder), NotificationManager.IMPORTANCE_DEFAULT));
         manager.createNotificationChannel(new NotificationChannel(
+                CHANNEL_REMINDER_GET, context.getString(R.string.channel_reminder_get), NotificationManager.IMPORTANCE_DEFAULT));
+        manager.createNotificationChannel(new NotificationChannel(
                 CHANNEL_NUDGES, context.getString(R.string.channel_nudges), NotificationManager.IMPORTANCE_HIGH));
         manager.createNotificationChannel(new NotificationChannel(
                 CHANNEL_ADDED, context.getString(R.string.channel_added), NotificationManager.IMPORTANCE_DEFAULT));
@@ -37,50 +45,94 @@ final class Notifications {
     }
 
     /**
-     * Reminds once a day, at the first refresh after the chosen time. Between reminders, one that is
-     * still showing is kept up to date without a sound, and goes away when nothing is left.
+     * Reminds once a day, at the first refresh after the chosen time: one notification for tasks and one for
+     * things to get, each on its own channel, so either can be turned off. Between reminders, one that is
+     * still showing is kept up to date without a sound, and goes away when nothing of its kind is left.
      */
     void remind(Outstanding outstanding, LocalDateTime now) {
-        if (outstanding.items.isEmpty()) {
-            manager.cancel(REMINDER);
-            return;
-        }
         Store store = new Store(context);
         String today = now.toLocalDate().toString();
-        boolean due = now.getHour() * 60 + now.getMinute() >= store.reminderMinute()
+        boolean due = !outstanding.items.isEmpty()
+                && now.getHour() * 60 + now.getMinute() >= store.reminderMinute()
                 && !today.equals(store.remindedOn());
-        if (due) {
-            // Without this, yesterday's reminder would be replaced without a sound.
-            manager.cancel(REMINDER);
-            // Not counted while notifications are off, so it comes as soon as they are allowed.
-            if (manager.areNotificationsEnabled()) store.setRemindedOn(today);
-        }
-        if (due || isShowing(REMINDER)) manager.notify(REMINDER, reminder(outstanding));
+        // Not counted while notifications are off, so it comes as soon as they are allowed.
+        if (due && manager.areNotificationsEnabled()) store.setRemindedOn(today);
+        show(REMINDER, outstanding.only(false), due);
+        show(REMINDER_GET, outstanding.only(true), due);
     }
 
-    private Notification reminder(Outstanding outstanding) {
-        int count = outstanding.items.size();
-        Notification.InboxStyle lines = new Notification.InboxStyle();
-        for (Outstanding.Item item : outstanding.items.subList(0, Math.min(count, MAX_LINES))) {
-            lines.addLine(item.label(context));
+    /** After a task was done from its reminder: what still shows follows the list, without a sound. */
+    void update(Outstanding outstanding) {
+        show(REMINDER, outstanding.only(false), false);
+        show(REMINDER_GET, outstanding.only(true), false);
+    }
+
+    private void show(int id, List<Outstanding.Item> items, boolean due) {
+        if (items.isEmpty()) {
+            manager.cancel(id);
+            return;
         }
-        if (count > MAX_LINES) {
-            int more = count - MAX_LINES;
-            lines.setSummaryText(context.getResources().getQuantityString(R.plurals.more, more, more));
+        // Without this, yesterday's reminder would be replaced without a sound.
+        if (due) manager.cancel(id);
+        if (due || isShowing(id)) manager.notify(id, reminder(id, items));
+    }
+
+    private Notification reminder(int id, List<Outstanding.Item> items) {
+        boolean tasks = id == REMINDER;
+        int count = items.size();
+        String title = context.getResources().getQuantityString(tasks ? R.plurals.tasks_left : R.plurals.to_get_left, count, count);
+        List<String> names = new ArrayList<>();
+        for (Outstanding.Item item : items) names.add(item.name());
+        String summary = String.join(", ", names);
+
+        // Folded: the count and the names on one line. Opened: a line each, with its badge and its place.
+        RemoteViews small = new RemoteViews(context.getPackageName(), R.layout.reminder);
+        small.setTextViewText(R.id.title, title);
+        small.setTextViewText(R.id.summary, summary);
+        small.setViewVisibility(R.id.rows, View.GONE);
+        RemoteViews big = new RemoteViews(context.getPackageName(), R.layout.reminder);
+        big.setTextViewText(R.id.title, title);
+        big.setViewVisibility(R.id.summary, View.GONE);
+        big.removeAllViews(R.id.rows);
+        int shown = count <= MAX_LINES ? count : MAX_LINES - 1;
+        for (Outstanding.Item item : items.subList(0, shown)) {
+            int badge = HoneydewWidget.badge(item.icon());
+            big.addView(R.id.rows, row(badge != 0 ? badge : tasks ? R.drawable.ic_todo : R.drawable.badge_cart, item.name(), item.place()));
         }
+        if (count > shown) {
+            int more = count - shown;
+            big.addView(R.id.rows, row(0, context.getResources().getQuantityString(R.plurals.more, more, more), ""));
+        }
+
         PendingIntent time = PendingIntent.getActivity(
                 context, 0, new Intent(context, ReminderTimeActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(context, CHANNEL_REMINDER)
+        Notification.Builder builder = new Notification.Builder(context, tasks ? CHANNEL_REMINDER : CHANNEL_REMINDER_GET)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setColor(context.getColor(R.color.accent))
-                .setContentTitle(context.getResources().getQuantityString(R.plurals.outstanding, count, count))
-                .setContentText(outstanding.items.get(0).label(context))
-                .setStyle(lines)
+                .setContentTitle(title)
+                .setContentText(summary)
+                .setStyle(new Notification.DecoratedCustomViewStyle())
+                .setCustomContentView(small)
+                .setCustomBigContentView(big)
                 .setNumber(count)
                 .setOnlyAlertOnce(true)
-                .setContentIntent(MainActivity.open(context))
-                .addAction(new Notification.Action.Builder(null, context.getString(R.string.reminder_time), time).build())
-                .build();
+                .setContentIntent(MainActivity.open(context, tasks ? "/#tasks" : "/#list"));
+        // The first task can be ticked off here. An older saved list has no ids to do that with.
+        Outstanding.Item first = items.get(0);
+        if (tasks && first.id() != 0) {
+            builder.addAction(new Notification.Action.Builder(null, context.getString(R.string.done_task, first.name()), DoneReceiver.done(context, first.id())).build());
+        }
+        return builder.addAction(new Notification.Action.Builder(null, context.getString(R.string.reminder_time), time).build()).build();
+    }
+
+    private RemoteViews row(int badge, String name, String place) {
+        RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.reminder_row);
+        row.setTextViewText(R.id.row, name);
+        row.setTextViewText(R.id.place, place);
+        row.setViewVisibility(R.id.place, place.isEmpty() ? View.GONE : View.VISIBLE);
+        row.setViewVisibility(R.id.badge, badge == 0 ? View.INVISIBLE : View.VISIBLE);
+        if (badge != 0) row.setImageViewResource(R.id.badge, badge);
+        return row;
     }
 
     /** Whether the person wants to hear from the others in any way. */
@@ -119,6 +171,7 @@ final class Notifications {
 
     void signedOut() {
         manager.cancel(REMINDER);
+        manager.cancel(REMINDER_GET);
         manager.notify(SIGN_IN, notice(R.string.sign_in_title, R.string.sign_in_text, MainActivity.open(context)));
     }
 

@@ -70,6 +70,11 @@
             </intent-filter>
         </service>
 
+        <!-- "Done" on a task's reminder. -->
+        <receiver
+            android:name=".DoneReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".HoneydewWidget"
             android:exported="false"

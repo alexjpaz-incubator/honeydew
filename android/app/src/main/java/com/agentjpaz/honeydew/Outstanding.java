@@ -10,8 +10,8 @@ import org.json.JSONObject;
 
 /** What is left to do: open tasks first, then food marked "Get more". */
 final class Outstanding {
-    /** One line. {@code place} is empty when none was picked; {@code icon} is a task's badge, or empty. */
-    record Item(boolean food, String name, String place, String icon) {
+    /** One line. {@code place} is empty when none was picked; {@code icon} is a task's badge, or empty; {@code id} is 0 when unknown. */
+    record Item(boolean food, String name, String place, String icon, long id) {
         String label(Context context) {
             String what = food ? context.getString(R.string.to_get, name) : name;
             return place.isEmpty() ? what : context.getString(R.string.at_place, what, place);
@@ -51,7 +51,7 @@ final class Outstanding {
         for (int i = 0; i < list.length(); i++) {
             JSONObject item = list.getJSONObject(i);
             String icon = item.isNull("icon") ? "" : item.optString("icon");
-            items.add(new Item(food, item.getString("name"), String.join(", ", strings(item.getJSONArray("places"))), icon));
+            items.add(new Item(food, item.getString("name"), String.join(", ", strings(item.getJSONArray("places"))), icon, item.optLong("id", 0)));
         }
     }
 
@@ -65,17 +65,31 @@ final class Outstanding {
         return list;
     }
 
+    /** Tasks, or things to get. */
+    List<Item> only(boolean food) {
+        List<Item> list = new ArrayList<>();
+        for (Item item : items) if (item.food == food) list.add(item);
+        return list;
+    }
+
+    /** The same without one task, which was just done. */
+    Outstanding withoutTask(long id) {
+        List<Item> list = new ArrayList<>();
+        for (Item item : items) if (item.food || item.id != id) list.add(item);
+        return new Outstanding(list, places);
+    }
+
     String save() {
         try {
             JSONArray list = new JSONArray();
-            for (Item item : items) list.put(new JSONArray(List.of(item.food, item.name, item.place, item.icon)));
+            for (Item item : items) list.put(new JSONArray(List.of(item.food, item.name, item.place, item.icon, item.id)));
             return new JSONObject().put("items", list).put("places", new JSONArray(places)).toString();
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
     }
 
-    /** Also reads what older versions saved: a bare list, without icons or places. */
+    /** Also reads what older versions saved: a bare list, without icons, ids or places. */
     static Outstanding restore(String saved) throws JSONException {
         boolean old = saved.startsWith("[");
         JSONObject whole = old ? null : new JSONObject(saved);
@@ -83,7 +97,7 @@ final class Outstanding {
         List<Item> items = new ArrayList<>();
         for (int i = 0; i < list.length(); i++) {
             JSONArray item = list.getJSONArray(i);
-            items.add(new Item(item.getBoolean(0), item.getString(1), item.getString(2), item.optString(3, "")));
+            items.add(new Item(item.getBoolean(0), item.getString(1), item.getString(2), item.optString(3, ""), item.optLong(4, 0)));
         }
         return new Outstanding(items, old ? new ArrayList<>() : strings(whole.getJSONArray("places")));
     }

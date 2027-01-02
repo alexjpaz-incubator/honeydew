@@ -80,7 +80,7 @@ public final class HoneydewWidget extends AppWidgetProvider {
             int shown = count <= rows ? count : Math.max(rows - 1, Math.min(rows, 1));
             for (Outstanding.Item item : items.subList(0, shown)) {
                 // The title already names the one place, so the rows leave it out.
-                String text = options.place().isEmpty() ? item.label(context) : new Outstanding.Item(item.food(), item.name(), "", "").label(context);
+                String text = options.place().isEmpty() ? item.label(context) : new Outstanding.Item(item.food(), item.name(), "", "", 0).label(context);
                 addRow(context, views, options, text, badge(item.icon()));
             }
             int more = count - shown;
